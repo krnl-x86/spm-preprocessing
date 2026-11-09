@@ -1,4 +1,5 @@
-# Configuracao de experimento — Curso 2065
+# Parameters of the course 2065 run reported in the paper.
+# Kept as a record only: the pipeline does not read this file.
 course: 2065
 activity: 1
 use_split: false

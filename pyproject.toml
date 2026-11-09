@@ -40,10 +40,10 @@ Homepage = "https://github.com/AkiraTorres/spm-preprocessing"
 Repository = "https://github.com/AkiraTorres/spm-preprocessing"
 
 [project.optional-dependencies]
-gsp = ["gsppy"]                       # algoritmo GSP (spm.mining.gsp_mining) e scripts legados
-viz = ["matplotlib", "seaborn"]       # scripts de visualização legados (scripts/viz/*)
-stats = ["scipy", "statsmodels", "scikit-posthocs"]  # testes de hipótese entre cenários (scripts/stats/*)
-notebook = ["notebook", "nbconvert", "ipykernel", "matplotlib"]  # notebooks documentados (notebooks/*)
+gsp = ["gsppy"]                       # GSP miner (spm.mining.gsp_mining), not used by default
+viz = ["matplotlib", "seaborn"]       # plotting scripts (scripts/viz/)
+stats = ["scipy", "statsmodels", "scikit-posthocs"]  # hypothesis tests (scripts/stats/)
+notebook = ["notebook", "nbconvert", "ipykernel", "matplotlib"]  # local notebooks
 dev = ["black==24.10.0", "pytest"]
 
 [project.scripts]
