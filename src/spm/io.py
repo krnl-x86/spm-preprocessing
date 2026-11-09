@@ -122,12 +122,13 @@ def update_general_info(general_info, new_lines):
     new_lines_df["scenery"] = new_lines_df["scenery"].astype(str)
 
     for _, row in new_lines_df.iterrows():
-        if row["scenery"] in general_info["scenery"].values:
-            idx = general_info[general_info["scenery"] == row["scenery"]].index[0]
-            for col in row.index:
-                general_info.loc[idx, col] = row[col]
-        else:
-            general_info = pd.concat([general_info, pd.DataFrame([row])], ignore_index=True)
+        # Upsert por cenário: remove a linha existente (se houver) e reanexa via
+        # concat. Evita atribuição célula-a-célula, que no pandas >=3 dispara
+        # LossySetitemError ao exigir upcast de dtype de colunas já existentes.
+        mask = general_info["scenery"] == row["scenery"]
+        if mask.any():
+            general_info = general_info[~mask]
+        general_info = pd.concat([general_info, pd.DataFrame([row])], ignore_index=True)
 
     general_info["scenery"] = general_info["scenery"].astype(str)
 
