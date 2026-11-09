@@ -49,6 +49,8 @@ Optional extras:
 
 ```bash
 pip install -e ".[viz]"     # matplotlib/seaborn — only for the legacy plotting scripts
+pip install -e ".[stats]"   # scipy/statsmodels/scikit-posthocs — hypothesis tests across scenarios
+pip install -e ".[notebook]"  # jupyter/nbconvert/ipykernel — documented notebooks (notebooks/*)
 pip install -e ".[gsp]"     # gsppy — optional GSP miner (alternative to the default PrefixSpan)
 pip install -e ".[dev]"     # black, pytest
 ```
@@ -357,4 +359,17 @@ above — see the full table in the file.
   library (`scripts/mining.py`, `scripts/viz/*`), which still import it. The YAMLs
   in `configs/` document each run's parameters.
 - The files under `scripts/` (plots and utilities) are **not part of the library**
-  and may depend on the `viz`/`gsp` extras.
+  and may depend on the `viz`/`gsp`/`stats` extras.
+- **Hypothesis testing across scenarios** (`scripts/stats/scenario_hypothesis_tests.py`,
+  needs the `stats` extra): for each of the six paper metrics it runs a robust omnibus
+  battery over the 24 scenarios — Levene (Brown–Forsythe), one-way ANOVA, **Welch's
+  ANOVA** and **Kruskal–Wallis** — plus effect sizes (η², ω², ε²) and pairwise post-hoc
+  (**Tamhane's T2** for unequal variances, **Dunn** with Holm correction). Reads
+  `outputs/results/{course}/{activity}/total.csv`; writes an omnibus summary, a
+  significant-pairs list and full post-hoc matrices under `outputs/stats/{course}/{activity}/`.
+  Example: `python scripts/stats/scenario_hypothesis_tests.py -c 2065 -a 1`.
+- **Documented notebook** (`notebooks/scenario_hypothesis_tests.ipynb`, needs the `notebook`
+  extra): walks through the same method, **verifies the implementation is numerically correct**
+  (Welch ANOVA F ≡ Welch t² etc.) and **demonstrates why unequal group sizes + heteroscedasticity
+  make classic ANOVA inappropriate here** (Welch/Kruskal–Wallis and effect sizes are the ones to
+  trust). Re-run with `jupyter nbconvert --to notebook --execute --inplace notebooks/scenario_hypothesis_tests.ipynb`.
