@@ -27,8 +27,8 @@ def build_parser():
     p_pipe.add_argument("-id", "--assignment-id", type=int, default=None,
                         help="Assignment ID (derivado de curso/atividade se omitido)")
     p_pipe.add_argument("-ms", "--minsup", type=float, default=0.08, help="Suporte mínimo (default: 0.08)")
-    p_pipe.add_argument("-ts", "--total-sequences", type=float, default=11974.0,
-                        help="Total de referência p/ normalização de %% (default: 11974)")
+    p_pipe.add_argument("-ts", "--total-sequences", type=float, default=None,
+                        help="Total de referência p/ normalização de %% (default: derivado de curso/atividade)")
     p_pipe.add_argument("--use-split", action="store_true", help="Usa variantes _high/_low por nota")
 
     p_simp = sub.add_parser("simplify", help="Pré-processa logs -> cenários (JSON)")
@@ -52,8 +52,8 @@ def build_parser():
     p_met = sub.add_parser("metrics", help="Calcula métricas + relatórios consolidados")
     _add_common(p_met)
     p_met.add_argument("-ms", "--minsup", type=float, default=0.08, help="Suporte mínimo (default: 0.08)")
-    p_met.add_argument("-ts", "--total-sequences", type=float, default=11974.0,
-                       help="Total de referência p/ normalização de %% (default: 11974)")
+    p_met.add_argument("-ts", "--total-sequences", type=float, default=None,
+                       help="Total de referência p/ normalização de %% (default: derivado de curso/atividade)")
     p_met.add_argument("--use-split", action="store_true", help="Usa variantes _high/_low por nota")
     p_met.add_argument("--sceneries-dir", type=str, default="outputs/sceneries", help="Raiz dos cenários")
     p_met.add_argument("--mining-dir", type=str, default="outputs/mining_results", help="Raiz dos resultados de mineração")

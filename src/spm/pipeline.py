@@ -25,6 +25,14 @@ ASSIGNMENT_IDS = {
     2065: [12874, 12875, 12876],
 }
 
+# Total de sequências de entrada (cenário base 0-zero) por atividade de cada
+# curso. É o denominador que converte contagens de suporte em porcentagem.
+# Posição = número da atividade (1-based), no mesmo formato de ASSIGNMENT_IDS.
+TOTAL_SEQUENCES = {
+    2060: [2085, 2188, 2100, 2025],
+    2065: [1776, 1864, 1732],
+}
+
 
 def resolve_assignment_id(course, activity, assignment_id=None):
     """Resolve o assignment_id a partir de (curso, atividade) se não for dado."""
@@ -36,6 +44,18 @@ def resolve_assignment_id(course, activity, assignment_id=None):
     if not (1 <= activity <= len(ids)):
         raise ValueError(f"Atividade {activity} fora de 1..{len(ids)} do curso {course}; passe assignment_id.")
     return ids[activity - 1]
+
+
+def resolve_total_sequences(course, activity, total_sequences=None):
+    """Resolve o total de sequências de (curso, atividade) se não for dado."""
+    if total_sequences is not None:
+        return total_sequences
+    totals = TOTAL_SEQUENCES.get(course)
+    if not totals:
+        raise ValueError(f"Curso {course} sem mapa de total_sequences; passe total_sequences explicitamente.")
+    if not (1 <= activity <= len(totals)):
+        raise ValueError(f"Atividade {activity} fora de 1..{len(totals)} do curso {course}; passe total_sequences.")
+    return totals[activity - 1]
 
 
 def _expand_sceneries(use_split):
@@ -129,10 +149,11 @@ def run_mining(course, activity, *, minsup=0.08, use_split=False,
     print(f"\nMineração concluída! Resultados salvos em: {output_path}")
 
 
-def run_metrics(course, activity, *, minsup=0.08, total_sequences=11974.0, use_split=False,
+def run_metrics(course, activity, *, minsup=0.08, total_sequences=None, use_split=False,
                 sceneries_dir="outputs/sceneries", mining_dir="outputs/mining_results",
                 out_dir="outputs/results"):
     """Calcula métricas por cenário e gera os relatórios consolidados."""
+    total_sequences = resolve_total_sequences(course, activity, total_sequences)
     sceneries = _expand_sceneries(use_split)
     mining_path = f"{mining_dir}/{course}/{activity}"
     results_path = f"{out_dir}/{course}/{activity}"
@@ -191,10 +212,11 @@ def run_metrics(course, activity, *, minsup=0.08, total_sequences=11974.0, use_s
     print(f"\nCálculo de métricas concluído! Resultados salvos em: {results_path}")
 
 
-def run_pipeline(course, activity, assignment_id=None, *, minsup=0.08, total_sequences=11974.0,
+def run_pipeline(course, activity, assignment_id=None, *, minsup=0.08, total_sequences=None,
                  use_split=False):
     """Roda as três etapas em sequência para um ``(curso, atividade)``."""
     assignment_id = resolve_assignment_id(course, activity, assignment_id)
+    total_sequences = resolve_total_sequences(course, activity, total_sequences)
     run_simplification(course, activity, assignment_id, split_grade=use_split)
     run_mining(course, activity, minsup=minsup, use_split=use_split)
     run_metrics(course, activity, minsup=minsup, total_sequences=total_sequences, use_split=use_split)

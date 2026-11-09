@@ -1,10 +1,18 @@
+import sys
+
 import pandas as pd
 
-# Carregar o arquivo CSV
-df = pd.read_csv("./outputs/results/4/top_k.csv", sep=";")
+sys.path.insert(0, "src")
+from spm.pipeline import resolve_total_sequences
 
-# Definir o valor máximo como base para 100%
-valor_maximo = 11974
+# Curso/atividade a processar (ajuste conforme necessário).
+COURSE, ACTIVITY = 2060, 4
+
+# Carregar o arquivo CSV
+df = pd.read_csv(f"./outputs/results/{COURSE}/{ACTIVITY}/top_k.csv", sep=";")
+
+# Base para 100%: total de sequências do (curso, atividade), do mapa autoritativo.
+valor_maximo = resolve_total_sequences(COURSE, ACTIVITY)
 
 
 # Função para extrair média e desvio padrão, calcular a porcentagem e retornar ambos
@@ -29,4 +37,4 @@ df["s_support_percent"] = df["s_support"].apply(calcular_percentual)
 
 # Exibir o resultado
 # print(df[["s_support", "s_support_percent"]])
-df.to_csv("./outputs/results/4/top_k_percentages.csv", sep=";", index=False)
+df.to_csv(f"./outputs/results/{COURSE}/{ACTIVITY}/top_k_percentages.csv", sep=";", index=False)

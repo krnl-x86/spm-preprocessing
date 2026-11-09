@@ -17,7 +17,7 @@ Uso em memória (compõe as etapas com os próprios dados)::
 Uso baseado em arquivos (equivalente à CLI ``spm``)::
 
     from spm import run_pipeline
-    run_pipeline(course=2060, activity=2, total_sequences=11974)
+    run_pipeline(course=2060, activity=2)  # total_sequences derivado do curso/atividade
 """
 from importlib.metadata import PackageNotFoundError, version
 

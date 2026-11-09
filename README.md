@@ -245,12 +245,13 @@ To reproduce the experiment reading from `data/raw/` and writing to `outputs/`:
 ```python
 from spm import run_pipeline   # or run_simplification / run_mining / run_metrics
 
-run_pipeline(course=2060, activity=2, total_sequences=11974)
+run_pipeline(course=2060, activity=2)  # total_sequences derived from course/activity
 ```
 
 `run_pipeline(course, activity, assignment_id=None, *, minsup=0.08,
-total_sequences=11974.0, use_split=False)` runs the three steps in sequence for
-**all 24 scenarios**.
+total_sequences=None, use_split=False)` runs the three steps in sequence for
+**all 24 scenarios**. When `total_sequences` is omitted it is resolved from
+`spm.pipeline.TOTAL_SEQUENCES` for the given `(course, activity)`.
 
 ---
 
@@ -262,12 +263,12 @@ The `spm` command assumes the **repository root** as the working directory
 
 ```bash
 # Full pipeline (the 3 steps, all scenarios)
-spm pipeline --course 2060 --activity 2 --total-sequences 11974
+spm pipeline --course 2060 --activity 2
 
 # Or step by step:
 spm simplify --course 2060 --activity 2 --assignment-id 12842
 spm mine     --course 2060 --activity 2 --minsup 0.08
-spm metrics  --course 2060 --activity 2 --minsup 0.08 --total-sequences 11974
+spm metrics  --course 2060 --activity 2 --minsup 0.08
 ```
 
 Main flags (see `spm <subcommand> --help`):
@@ -278,14 +279,16 @@ Main flags (see `spm <subcommand> --help`):
 | `-act`, `--activity`       | all           | —                       | Activity number |
 | `-id`, `--assignment-id`   | pipeline/simplify | derived             | Override the assignment_id |
 | `-ms`, `--minsup`          | pipeline/mine/metrics | `0.08`          | PrefixSpan minimum support (fraction) |
-| `-ts`, `--total-sequences` | pipeline/metrics | `11974`              | Reference total for the support percentage |
+| `-ts`, `--total-sequences` | pipeline/metrics | derived from `(course, activity)` | Reference total for the support percentage |
 | `--use-split` / `--split-grade` | —        | off                     | Generate/use `_high`/`_low` variants by grade |
 | `--logs`/`--grades`/`--quiz`/`--mapping` | simplify | derived from `data/raw/{course}/` | Input CSV paths |
 | `--sceneries-dir`/`--mining-dir`/`--out-dir` | per step | `outputs/...` | Input/output roots |
 
 > **`--total-sequences`** is the population size used as 100% when converting the
-> sequence support to a percentage (`s_support_percentage`). Use the total number
-> of student sequences considered in the experiment (11974 for course 2060).
+> sequence support to a percentage (`s_support_percentage`): the number of input
+> sequences (baseline `0-zero`) of that `(course, activity)`. When omitted it is
+> resolved from `spm.pipeline.TOTAL_SEQUENCES` (e.g. 2188 for course 2060 /
+> activity 2, 1776 for course 2065 / activity 1).
 
 ---
 
