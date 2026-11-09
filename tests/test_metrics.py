@@ -1,4 +1,3 @@
-"""Testes do núcleo de métricas (Jaccard, suportes, agregações)."""
 from spm.metrics import (
     count_subsequence_occurrences,
     format_stat_with_std,
@@ -39,7 +38,6 @@ def test_get_supports_uses_cache():
     first = get_supports(formatted, 0.0, ["a", "b"], cache)
     assert first == 2
     assert tuple(["a", "b"]) in cache
-    # segunda chamada vem do cache (mesmo resultado)
     assert get_supports(formatted, 0.0, ["a", "b"], cache) == 2
 
 
@@ -57,14 +55,12 @@ def test_metrics_end_to_end(sequences):
     mining_results = mine(sequences, minsup=0.5)
     final, general = metrics(mining_results, sequences, scenery="3-third", minsup=0.08)
 
-    # general_info bem formado
-    assert general["scenery"] == "3"          # split("-")[0]
+    assert general["scenery"] == "3"
     assert general["minsup"] == 0.08
     expected_total = sum(len(d["sequences"]) for d in mining_results.values())
     assert general["total_sequences"] == expected_total
     assert "jaccard_diversity" in general
 
-    # cada padrão recebeu jaccard_distance e métricas básicas
     for data in final.values():
         for seq in data["sequences"]:
             assert "jaccard_distance" in seq

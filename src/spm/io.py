@@ -1,9 +1,4 @@
-"""Camada de entrada/saída do pacote: isola todo o acesso a disco.
-
-Carrega cenários e resultados de mineração, grava resultados de métricas (JSON e
-CSV) e gera os relatórios consolidados. As funções de cálculo puro vivem em
-:mod:`spm.metrics`; a orquestração por curso/atividade em :mod:`spm.pipeline`.
-"""
+"""Reading and writing of scenario, mining and metrics files."""
 import json
 import os
 
@@ -14,7 +9,7 @@ from .metrics import calculate_support_statistics, parse_mean_std
 
 
 def load_sceneries(file_path):
-    """Carrega um JSON de cenário (lista de sequências por usuário); None se ausente."""
+    """Return the scenario's sequences, or None if the file is missing."""
     if not os.path.exists(file_path):
         print(f"Warning: {file_path} not found")
         return None
@@ -23,7 +18,6 @@ def load_sceneries(file_path):
 
 
 def save_mining(mining_output, scenery, output_path):
-    """Grava o dicionário de mineração em ``{output_path}/{scenery}_mining.json``."""
     os.makedirs(output_path, exist_ok=True)
     output_file = os.path.join(output_path, f"{scenery}_mining.json")
     with open(output_file, "w+") as f:
@@ -31,14 +25,12 @@ def save_mining(mining_output, scenery, output_path):
 
 
 def load_mining(scenery, mining_path):
-    """Carrega o dicionário de mineração de um cenário."""
     mining_file = os.path.join(mining_path, f"{scenery}_mining.json")
     with open(mining_file, "r") as f:
         return json.load(f)
 
 
 def write_result(data, file_name, path, save_csv=False):
-    """Grava o detalhamento de um cenário em ``{path}/json/{file_name}.json``."""
     def convert_to_python_types(obj):
         if isinstance(obj, dict):
             return {k: convert_to_python_types(v) for k, v in obj.items()}
@@ -65,7 +57,6 @@ def write_result(data, file_name, path, save_csv=False):
 
 
 def write_csv(file_name, path):
-    """Converte o JSON do cenário em CSV (``{path}/csv/{file_name}.csv``)."""
     with open(f"./{path}/json/{file_name}.json") as json_file:
         json_data = json.load(json_file)
 
@@ -95,7 +86,7 @@ def write_csv(file_name, path):
 
 
 def initialize_general_info(results_path):
-    """Carrega o general_info.csv existente ou cria um DataFrame vazio com o schema."""
+    """Load ``general_info.csv`` or return an empty frame with its columns."""
     general_info_columns = {
         "scenery": [], "minsup": [], "max_grade": [], "total_sequences": [],
         "time_span_in_days": [], "longest_pattern_length": [], "shortest_pattern_length": [],
@@ -111,7 +102,7 @@ def initialize_general_info(results_path):
 
 
 def update_general_info(general_info, new_lines):
-    """Atualiza/insere linhas no general_info, ordena por cenário e arredonda."""
+    """Upsert one row per scenario, then sort by scenario and round."""
     if not new_lines:
         return general_info
 
@@ -122,9 +113,7 @@ def update_general_info(general_info, new_lines):
     new_lines_df["scenery"] = new_lines_df["scenery"].astype(str)
 
     for _, row in new_lines_df.iterrows():
-        # Upsert por cenário: remove a linha existente (se houver) e reanexa via
-        # concat. Evita atribuição célula-a-célula, que no pandas >=3 dispara
-        # LossySetitemError ao exigir upcast de dtype de colunas já existentes.
+        # Replace the whole row: cell-by-cell assignment fails on dtype upcasts in pandas >= 3.
         mask = general_info["scenery"] == row["scenery"]
         if mask.any():
             general_info = general_info[~mask]
@@ -146,7 +135,6 @@ def update_general_info(general_info, new_lines):
 
 
 def generate_total_csv(results_path, sceneries_names):
-    """Gera ``total.csv`` consolidando todos os cenários."""
     dfs = []
     for scenery in sceneries_names:
         csv_file = f"{results_path}/csv/{scenery}.csv"
@@ -163,7 +151,7 @@ def generate_total_csv(results_path, sceneries_names):
 
 
 def get_top_k(results_path, sceneries_names, k=5):
-    """Gera ``top_k.csv`` com os K padrões mais frequentes por cenário."""
+    """Write ``top_k.csv`` with the ``k`` most frequent patterns of each scenario."""
     dfs = []
     for scenery in sceneries_names:
         csv_file = f"{results_path}/csv/{scenery}.csv"
@@ -183,7 +171,7 @@ def get_top_k(results_path, sceneries_names, k=5):
 
 
 def get_supports_by_scenery(results_path, sceneries_names):
-    """Calcula suportes médios por cenário e os mescla no general_info.csv."""
+    """Add the per-scenario support statistics to ``general_info.csv``."""
     datas = []
     for scenery in sceneries_names:
         csv_file = f"{results_path}/csv/{scenery}.csv"
@@ -193,7 +181,7 @@ def get_supports_by_scenery(results_path, sceneries_names):
             datas.append((scenery, df))
 
     if not datas:
-        print("Aviso: Nenhum arquivo CSV encontrado para calcular suportes")
+        print("Warning: no scenario CSV found to compute supports")
         return
 
     support_stats = [calculate_support_statistics(scenery, data) for scenery, data in datas]
@@ -216,7 +204,7 @@ def get_supports_by_scenery(results_path, sceneries_names):
 
 
 def alter_support_to_percentage(results_path, total_sequences):
-    """Adiciona as colunas de porcentagem de s_support ao general_info.csv."""
+    """Add ``s_support`` as a percentage of ``total_sequences`` to ``general_info.csv``."""
     gen_info = pd.read_csv(f"{results_path}/general_info.csv", sep=";")
 
     parsed = gen_info["s_support"].apply(parse_mean_std)
@@ -231,23 +219,22 @@ def alter_support_to_percentage(results_path, total_sequences):
 
 
 def generate_consolidated_reports(results_path, sceneries_names, total_sequences):
-    """Gera todos os relatórios consolidados, na ordem correta."""
-    print("\nGerando relatórios consolidados...")
+    print("\nWriting summary reports...")
     try:
-        print("  - Calculando suportes por cenário...")
+        print("  - supports per scenario")
         get_supports_by_scenery(results_path, sceneries_names)
 
-        print("  - Gerando total.csv...")
+        print("  - total.csv")
         generate_total_csv(results_path, sceneries_names)
 
-        print("  - Gerando top_k.csv...")
+        print("  - top_k.csv")
         get_top_k(results_path, sceneries_names)
 
-        print("  - Calculando porcentagens de suporte...")
+        print("  - support percentages")
         alter_support_to_percentage(results_path, total_sequences)
 
-        print("Relatórios consolidados gerados.")
+        print("Summary reports written.")
     except Exception as e:
-        print(f"ERRO ao gerar relatórios: {str(e)}")
+        print(f"ERROR while writing reports: {str(e)}")
         import traceback
         traceback.print_exc()

@@ -1,3 +1,4 @@
+"""Legacy all-in-one mining and metrics script, superseded by `spm mine` and `spm metrics`."""
 import os.path
 import json
 from gsppy.gsp import GSP
@@ -20,11 +21,7 @@ from spm.config import (
 )
 
 
-
-
 def generate_data(data):
-    # pd.read_json(file_name)
-    # Criar uma lista de dicionários diretamente do JSON
     rows = []
     for item in data:
         for i in item["events"]:
@@ -34,11 +31,10 @@ def generate_data(data):
                     "temporal_folding": item["temporal_folding"],
                     "grade": item["grade"],
                     "max_grade": item["max_grade"],
-                    "events": i,  # Armazenar toda a lista de eventos
+                    "events": i,
                 }
             )
 
-    # Criar o DataFrame
     df = pd.DataFrame(rows)
     df.to_csv("test.csv", sep=";", index=False)
     return df
@@ -77,12 +73,6 @@ def format_tf_data(s) -> list:
     s = pd.DataFrame(data=s).to_dict(orient="records")
     for user_sequence in s:
         tf = user_sequence["temporal_folding"]
-        # if tf:
-        #     sessions = [session for session in user_sequence["events"]]
-        #     for session in sessions:
-        #         events = [event["event"] for event in session]
-        #         data.append(events)
-        # else:
         events = [event["event"] for event in user_sequence["events"]]
         data.append(events)
 
@@ -95,31 +85,27 @@ def read_params(file: str) -> str:
 
 
 def write_result(data, file_name, path=f"outputs/results/{COURSE}/{activity}", save_csv=False):
-    # Convert data to native Python types for JSON serialization
     def convert_to_python_types(obj):
         if isinstance(obj, dict):
             return {k: convert_to_python_types(v) for k, v in obj.items()}
         elif isinstance(obj, list):
             return [convert_to_python_types(i) for i in obj]
-        elif isinstance(obj, (np.integer, np.int64)):  # type: ignore # Handle numpy integer types
+        elif isinstance(obj, (np.integer, np.int64)):  # type: ignore
             return int(obj)
-        elif isinstance(obj, (np.floating, np.float64)):  # type: ignore # Handle numpy float types
+        elif isinstance(obj, (np.floating, np.float64)):  # type: ignore
             return float(obj)
-        elif isinstance(obj, np.ndarray):  # Handle numpy arrays
+        elif isinstance(obj, np.ndarray):
             return obj.tolist()
         return obj
 
-    data = convert_to_python_types(data)  # Apply conversion
+    data = convert_to_python_types(data)
 
-    # Create directories if they don't exist
     if not os.path.exists(f"./{path}/json"):
         os.makedirs(f"./{path}/json")
 
-    # Write JSON file
     with open(f"./{path}/json/{file_name}.json", "w+") as _file:
         json.dump(data, _file)
 
-    # Optionally save as CSV
     if save_csv:
         write_csv(file_name, path)
 
@@ -128,7 +114,6 @@ def write_csv(file_name, path=f"outputs/results/{COURSE}/{activity}"):
     json_file = open(f"./{path}/json/{file_name}.json")
     json_data = json.load(json_file)
 
-    # Create directories if they don't exist
     if not os.path.exists(f"./{path}/csv"):
         os.makedirs(f"./{path}/csv")
 
@@ -138,15 +123,8 @@ def write_csv(file_name, path=f"outputs/results/{COURSE}/{activity}"):
 
         for key in json_data.keys():
             for seq in json_data[key]["sequences"]:
-                # seq["grade"] = seq["grade"]["avg"]
-                # seq["grave_median"] = seq["grade"]["median"]
-                # seq["grave_mode"] = seq["grade"]["mode"]
-                # del seq["grade"]
                 seq["ids"] = len(seq["ids"])
                 seq["sequence"] = ">".join(seq["sequence"])
-            # json_data[key]["sequences"]["sequence"] = json_data[key]["sequences"]["sequence"].join('>')
-            # print(json_data[key]["sequences"], end="\n\n")
-            # writer.writerows(json_data[key]["sequences"])
             writer.writerows(json_data[key]["sequences"])
     json_file.close()
 
@@ -250,28 +228,22 @@ def get_sequences_length(data):
 
 
 def generate_total_csv(processed_sceneries=None):
-    # Read all existing CSV files from the directory
     csv_dir = f"outputs/results/{COURSE}/{activity}/csv"
     if not os.path.exists(csv_dir):
         return
     
-    # If we have existing total.csv and only processing specific sceneries, update incrementally
     total_csv_path = f"outputs/results/{COURSE}/{activity}/total.csv"
     if processed_sceneries and os.path.exists(total_csv_path):
-        # Load existing total.csv
         total = pd.read_csv(total_csv_path, sep=";")
-        # Remove old data for processed sceneries
         processed_ids = [s.split("-")[0] for s in processed_sceneries]
         total = total[~total["scenery"].astype(str).isin(processed_ids)]
         
-        # Add new data for processed sceneries
         new_datas = [pd.read_csv(f"{csv_dir}/{scenery}.csv", sep=";") for scenery in processed_sceneries]
         new_datas = [df.assign(scenery=scenery.split("-")[0]) for scenery, df in zip(processed_sceneries, new_datas)]
         new_total = pd.concat(new_datas, ignore_index=True)
         
         total = pd.concat([total, new_total], ignore_index=True)
     else:
-        # Full regeneration (fallback)
         csv_files = [f.replace(".csv", "") for f in os.listdir(csv_dir) if f.endswith(".csv")]
         if not csv_files:
             return
@@ -287,21 +259,16 @@ def generate_total_csv(processed_sceneries=None):
 
 
 def get_top_k(k=5, processed_sceneries=None):
-    # Read all existing CSV files from the directory
     csv_dir = f"outputs/results/{COURSE}/{activity}/csv"
     if not os.path.exists(csv_dir):
         return
     
-    # If we have existing top_k.csv and only processing specific sceneries, update incrementally
     top_k_csv_path = f"outputs/results/{COURSE}/{activity}/top_k.csv"
     if processed_sceneries and os.path.exists(top_k_csv_path):
-        # Load existing top_k.csv
         total = pd.read_csv(top_k_csv_path, sep=";")
-        # Remove old data for processed sceneries
         processed_ids = [s.split("-")[0] for s in processed_sceneries]
         total = total[~total["scenery"].astype(str).isin(processed_ids)]
         
-        # Add new data for processed sceneries
         new_datas = [pd.read_csv(f"{csv_dir}/{scenery}.csv", sep=";") for scenery in processed_sceneries]
         new_datas = [df.assign(scenery=scenery.split("-")[0]) for scenery, df in zip(processed_sceneries, new_datas)]
         new_datas = [df[df["sequence_size"] > 1] for df in new_datas]
@@ -310,7 +277,6 @@ def get_top_k(k=5, processed_sceneries=None):
         
         total = pd.concat([total, new_total], ignore_index=True)
     else:
-        # Full regeneration (fallback)
         csv_files = [f.replace(".csv", "") for f in os.listdir(csv_dir) if f.endswith(".csv")]
         if not csv_files:
             return
@@ -328,12 +294,10 @@ def get_top_k(k=5, processed_sceneries=None):
 
 
 def get_supports_by_scenery(processed_sceneries=None):
-    # Read only processed sceneries or all if not specified
     csv_dir = f"outputs/results/{COURSE}/{activity}/csv"
     if not os.path.exists(csv_dir):
         return
     
-    # Use only processed sceneries if specified, otherwise read all
     if processed_sceneries:
         csv_files = processed_sceneries
     else:
@@ -368,14 +332,11 @@ def get_supports_by_scenery(processed_sceneries=None):
     general_info = pd.read_csv(f"outputs/results/{COURSE}/{activity}/general_info.csv", sep=";")
     general_info = general_info.round(2)
     
-    # Remove old data for sceneries that are being reprocessed
     sceneries_to_update = supports_df["scenery"].unique()
     general_info = general_info[~general_info["scenery"].isin(sceneries_to_update)]
     
-    # Merge with new data
     general_info = pd.merge(general_info, supports_df, on="scenery", how="outer", suffixes=("", "_new"))
     
-    # Clean up duplicate columns if they exist
     if "i_support_new" in general_info.columns:
         general_info = general_info.drop(columns=["i_support", "s_support"])
         general_info = general_info.rename(columns={"i_support_new": "i_support", "s_support_new": "s_support"})
@@ -385,7 +346,6 @@ def get_supports_by_scenery(processed_sceneries=None):
 
 
 def alter_support_to_percentage(total_reference: float = 2085.0):
-    # Calcula porcentagens de s_support (média e desvio) considerando 100% = total_reference
     gen_info = pd.read_csv(f"outputs/results/{COURSE}/{activity}/general_info.csv", sep=";")
 
     def parse_mean_std(text: str):
@@ -416,14 +376,13 @@ def load_data(file_path):
         else:
             print(f"Warning: {file_path} not found")
 
-        return generate_data(data)  # Cria e retorna o dataframe combinado
+        return generate_data(data)
     else:
         with open(file_path, "r") as f:
             data = json.load(f)
         return generate_data(data)
 
 
-# noinspection PyTypedDict
 def main():
     global use_split, sceneries_names
     sceneries = {}
@@ -471,7 +430,6 @@ def main():
         formatted = format_tf_data(all_sequences)
         all_sequences["events"] = all_sequences["events"].apply(extract_events)
 
-        # mining_result_gsp = gsp_mining(formatted)
         mining_result_prefix = prefix_mining(formatted, minsup)
 
         total_sequences = 0
@@ -482,7 +440,6 @@ def main():
         for i in range(len(mining_result_prefix)):
             result.append(remap_keys(mining_result_prefix[i], i + 1))
 
-        # get I-support, F-support, most and least repeated sequences by sequence size
         final_result = {
             f"{i}_sequences": {"sequences": [], "most_repeated": {}, "least_repeated": {}}
             for i in range(1, len(result) + 1)
@@ -557,39 +514,26 @@ def main():
 
         sceneries[scenery] = final_result
         write_result(final_result, scenery, f"outputs/results/{COURSE}/{activity}", True)
-        # break
         end = time.time()
         print(f"Elapsed time: {(end - begin):.2f}")
-        # general_info.loc[index, "elapsed_time"] = end - begin
 
     new_lines_df = pd.DataFrame(new_lines)
 
-    # Remove old data for sceneries that are being reprocessed
     sceneries_being_processed = new_lines_df["scenery"].unique()
     general_info = general_info[~general_info["scenery"].isin(sceneries_being_processed)]
     
-    # Add new data
     general_info = pd.concat([general_info, new_lines_df], ignore_index=True)
 
     general_info = general_info.sort_values(by="scenery", ascending=True).reset_index(drop=True)
     general_info = general_info.round(2)
-    # print(general_info["scenery"].drop_duplicates())
     general_info.to_csv(f"./outputs/results/{COURSE}/{activity}/general_info.csv", sep=";", index=False)
     
-    # Pass the list of processed sceneries to optimization functions
     processed_list = list(new_lines_df["scenery"].apply(lambda x: f"{x}-" + [s for s in sceneries_names if s.startswith(str(x))][0].split("-")[1] if any(s.startswith(str(x)) for s in sceneries_names) else "unknown"))
-    get_supports_by_scenery(sceneries_names)  # Pass only processed sceneries
+    get_supports_by_scenery(sceneries_names)
     generate_total_csv(sceneries_names)
     get_top_k(processed_sceneries=sceneries_names)
     alter_support_to_percentage(2085.0)
-    # alter_support_to_percentage()
 
 
 if __name__ == "__main__":
     main()
-    # [write_csv(data) for data in sceneries_names]
-    # generate_gen_info()
-    # get_supports_by_scenery()
-    # generate_total_csv()
-    # get_top_k()
-    # alter_support_to_percentage()

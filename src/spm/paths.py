@@ -1,18 +1,4 @@
-"""Helpers de caminho do projeto.
-
-Centraliza o esquema de diretorios. Entradas (CSVs crus) ficam em ``data/raw/``
-e tudo que e gerado vai para ``outputs/`` (que esta no .gitignore).
-
-Os caminhos sao relativos a raiz do repositorio — os scripts continuam sendo
-executados a partir da raiz, como na versao original.
-
-Esquema:
-    data/raw/{course}/                       <- CSVs crus do Moodle
-    outputs/sceneries/{course}/{activity}/   <- JSONs por cenario (pre-processado)
-    outputs/mining_results/{course}/{activity}/
-    outputs/results/{course}/{activity}/     <- metricas (json/ e csv/)
-    outputs/figures/                         <- PNGs, boxplots, PDFs
-"""
+"""Default input and output paths, relative to the repository root."""
 
 from pathlib import Path
 

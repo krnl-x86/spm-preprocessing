@@ -1,12 +1,4 @@
-"""Núcleo de cálculo de métricas dos padrões minerados.
-
-Recebe os padrões minerados e as sequências (em memória) e calcula suportes,
-notas, time spans e diversidade de Jaccard. A função de alto nível é
-:func:`metrics`. Toda persistência (JSON/CSV, relatórios consolidados) fica em
-:mod:`spm.io`; a orquestração por curso/atividade em :mod:`spm.pipeline`.
-
-Sem estado global: o cache de suporte é criado por chamada e passado adiante.
-"""
+"""Pattern metrics: supports, grades, time spans and Jaccard diversity."""
 import datetime
 import statistics
 
@@ -15,7 +7,7 @@ import pandas as pd
 
 
 def generate_data(data):
-    """Gera DataFrame (uma linha por sessão) a partir do JSON de cenário."""
+    """One row per user session."""
     rows = [
         {
             "key": item["key"],
@@ -31,23 +23,19 @@ def generate_data(data):
 
 
 def format_tf_data(s) -> list:
-    """Formata dados para cálculo de suporte: lista de listas de nomes de evento."""
     return [[event["event"] for event in user_sequence["events"]]
             for user_sequence in s.to_dict(orient="records")]
 
 
 def extract_events(event_list):
-    """Extrai os nomes de evento de uma lista de dicionários."""
     return [event_dict["event"] for event_dict in event_list]
 
 
 def extract_events_vectorized(events_series):
-    """Extrai os nomes de evento de cada lista de uma Series."""
     return events_series.apply(lambda x: [event_dict["event"] for event_dict in x])
 
 
 def is_subsequence(subseq, sequence):
-    """Verifica se ``subseq`` é subsequência de ``sequence``."""
     if not subseq:
         return True
     if len(subseq) > len(sequence):
@@ -65,7 +53,7 @@ def is_subsequence(subseq, sequence):
 
 
 def count_subsequence_occurrences(pattern, sequence):
-    """Conta quantas vezes ``pattern`` aparece como subsequência em ``sequence``."""
+    """Count the start positions in ``sequence`` from which ``pattern`` can be matched."""
     if not pattern or not sequence:
         return 0
 
@@ -86,7 +74,7 @@ def count_subsequence_occurrences(pattern, sequence):
 
 
 def get_supports(formatted, minsup, sequence_list, cache=None):
-    """Calcula I-support de uma sequência (todas as ocorrências). Usa cache opcional."""
+    """I-support: occurrences of the pattern summed over all sequences."""
     seq_key = tuple(sequence_list)
 
     if cache is not None and seq_key in cache:
@@ -100,13 +88,13 @@ def get_supports(formatted, minsup, sequence_list, cache=None):
 
 
 def get_sequence_ids(target, data):
-    """Retorna IDs das sequências que contêm o padrão ``target``."""
+    """Keys of the sequences that contain ``target``."""
     mask = data["events"].apply(lambda x: is_subsequence(target, x))
     return data.loc[mask, "key"].tolist()
 
 
 def get_sequence_grade(ids, data):
-    """Calcula estatísticas de notas (média, desvio, mediana, moda)."""
+    """Mean, standard deviation, median and mode of the grades of ``ids``."""
     if not ids:
         return 0, 0, 0, 0
 
@@ -125,7 +113,7 @@ def get_sequence_grade(ids, data):
 
 
 def get_time_span(ids, data):
-    """Calcula estatísticas temporais (total, médio, início, fim)."""
+    """Total span, mean span, first start and last end of the sequences of ``ids``."""
     if not ids:
         return [0, 0, 0, 0]
 
@@ -144,13 +132,11 @@ def get_time_span(ids, data):
 
 
 def get_sequences_length(data):
-    """Calcula estatísticas de comprimento das sequências."""
     lengths = data["events"].apply(len).values
     return int(lengths.min()), int(lengths.max()), float(lengths.mean()), float(lengths.std(ddof=1))
 
 
 def jaccard_similarity(seq1, seq2):
-    """Coeficiente de Jaccard entre duas sequências."""
     set1 = set(seq1)
     set2 = set(seq2)
 
@@ -164,12 +150,12 @@ def jaccard_similarity(seq1, seq2):
 
 
 def jaccard_distance(seq1, seq2):
-    """Distância de Jaccard (1 - similaridade) em porcentagem."""
+    """Jaccard distance between the event sets, in percent."""
     return (1 - jaccard_similarity(seq1, seq2)) * 100
 
 
 def calculate_pattern_jaccard_distance(pattern, all_patterns_same_size):
-    """Distância média de Jaccard de um padrão frente aos demais do mesmo tamanho."""
+    """Mean distance from ``pattern`` to the other patterns of the same size."""
     if len(all_patterns_same_size) <= 1:
         return 100.0
 
@@ -182,7 +168,7 @@ def calculate_pattern_jaccard_distance(pattern, all_patterns_same_size):
 
 
 def calculate_scenery_jaccard_diversity(all_patterns):
-    """Diversidade geral do cenário (média das distâncias entre todos os pares)."""
+    """Mean distance over all pattern pairs of a scenario."""
     if len(all_patterns) <= 1:
         return 0.0
 
@@ -195,7 +181,7 @@ def calculate_scenery_jaccard_diversity(all_patterns):
 
 
 def format_stat_with_std(values, decimals=2):
-    """Formata como ``"média (+- desvio)"``."""
+    """Format as ``"mean (+- std)"``."""
     if hasattr(values, 'tolist'):
         values = values.tolist()
 
@@ -214,7 +200,7 @@ def format_stat_with_std(values, decimals=2):
 
 
 def parse_mean_std(text: str):
-    """Extrai ``(mean, std)`` de string ``"média (+- desvio)"``; ``(nan, nan)`` se inválido."""
+    """Parse ``"mean (+- std)"`` into ``(mean, std)``; ``(nan, nan)`` if invalid."""
     try:
         mean_part, rest = text.split(" (+- ")
         std_part = rest.rstrip(")")
@@ -224,7 +210,6 @@ def parse_mean_std(text: str):
 
 
 def calculate_support_statistics(scenery, data):
-    """Estatísticas de suporte (i_support e s_support) de um cenário."""
     return {
         "scenery": scenery.split("-")[0],
         "i_support": format_stat_with_std(data['i_support']),
@@ -233,7 +218,6 @@ def calculate_support_statistics(scenery, data):
 
 
 def compute_pattern_metrics(seq, formatted, all_sequences, original_seq, max_grade, minsup, cache=None):
-    """Calcula todas as métricas de um único padrão."""
     sequence_list = seq["sequence"]
     i_support = get_supports(formatted, minsup, sequence_list, cache)
     ids = get_sequence_ids(sequence_list, all_sequences)
@@ -261,7 +245,7 @@ def compute_pattern_metrics(seq, formatted, all_sequences, original_seq, max_gra
 
 
 def find_extreme_patterns(sequences):
-    """Encontra os padrões mais e menos repetidos."""
+    """Most and least repeated patterns (the least ignores patterns seen only once)."""
     most_repeated = {"total": 0}
     least_repeated = {"total": float('inf')}
 
@@ -275,7 +259,6 @@ def find_extreme_patterns(sequences):
 
 
 def collect_statistics(sequences):
-    """Coleta comprimentos e timestamps dos padrões."""
     lengths = []
     times = []
 
@@ -288,7 +271,6 @@ def collect_statistics(sequences):
 
 
 def group_patterns_by_size(final_result):
-    """Agrupa padrões por tamanho para cálculo eficiente de Jaccard."""
     patterns_by_size = {}
     all_patterns = []
 
@@ -307,7 +289,6 @@ def group_patterns_by_size(final_result):
 
 
 def apply_jaccard_distances(final_result, patterns_by_size):
-    """Aplica a distância de Jaccard a todos os padrões."""
     for key, data in final_result.items():
         for sequence in data["sequences"]:
             pattern_size = sequence["sequence_size"]
@@ -321,7 +302,6 @@ def apply_jaccard_distances(final_result, patterns_by_size):
 def calculate_general_statistics(lengths, times, original_seq, total_sequences,
                                  scenery_diversity, all_jaccard_distances,
                                  scenery, max_grade, minsup):
-    """Calcula as estatísticas gerais (linha do general_info) de um cenário."""
     lengths.sort()
     times = [t for t in times if t > 0]
     times.sort()
@@ -360,9 +340,10 @@ def calculate_general_statistics(lengths, times, original_seq, total_sequences,
 
 
 def metrics(mining_results, sequences, *, scenery="0", minsup=0.08):
-    """Calcula as métricas de um cenário a partir dos padrões minerados e das
-    sequências, em memória. Devolve ``(final_result, general_info)`` ou
-    ``(None, None)`` se não houver dados."""
+    """Compute the metrics of one scenario.
+
+    Returns ``(per_pattern_results, general_info_row)``, or ``(None, None)`` if there is no data.
+    """
     all_sequences = generate_data(sequences)
     if all_sequences.empty:
         return None, None

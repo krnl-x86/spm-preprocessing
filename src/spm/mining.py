@@ -1,16 +1,10 @@
-"""Núcleo de mineração de padrões sequenciais.
-
-Recebe sequências de eventos (em memória) e devolve os padrões frequentes,
-usando PrefixSpan por padrão. A função de alto nível é :func:`mine`. A leitura
-dos cenários e a escrita dos resultados em disco ficam em :mod:`spm.io` /
-:mod:`spm.pipeline`.
-"""
+"""Frequent sequential pattern mining (PrefixSpan)."""
 import pandas as pd
 from prefixspan import PrefixSpan
 
 
 def generate_data(data):
-    """Gera DataFrame (uma linha por sessão de usuário) a partir do JSON de cenário."""
+    """One row per user session."""
     rows = []
     for item in data:
         for i in item["events"]:
@@ -27,7 +21,7 @@ def generate_data(data):
 
 
 def format_tf_data(s) -> list:
-    """Formata os dados para mineração: lista de listas de nomes de evento."""
+    """List of event-name lists, one per session."""
     data = []
     s = pd.DataFrame(data=s).to_dict(orient="records")
     for user_sequence in s:
@@ -37,14 +31,14 @@ def format_tf_data(s) -> list:
 
 
 def gsp_mining(sequences_list: list, minsup: float = 0.08) -> list:
-    """Executa mineração usando algoritmo GSP (dependência opcional ``gsppy``)."""
+    """Alternative miner; needs the optional ``gsppy`` package."""
     from gsppy.gsp import GSP
 
     return GSP(sequences_list).search(minsup)
 
 
 def prefix_mining(sequences_list: list, minsup: float = 0.08) -> list:
-    """Executa mineração usando algoritmo PrefixSpan."""
+    """Return a list indexed by pattern length - 1 of ``{"['a', 'b']": support}`` dicts."""
     ps = PrefixSpan(sequences_list)
     ps.minlen = 2
     min_support = len(sequences_list) * minsup
@@ -64,7 +58,6 @@ def prefix_mining(sequences_list: list, minsup: float = 0.08) -> list:
 
 
 def remap_keys(user_sequences, seq_quantities):
-    """Reformata as chaves dos resultados de mineração."""
     def process_key(key):
         modified_key = key.replace("[", "").replace("]", "").replace("'", "")
         return [part.strip() for part in modified_key.split(",")]
@@ -75,7 +68,6 @@ def remap_keys(user_sequences, seq_quantities):
 
 
 def build_mining_output(mining_result) -> dict:
-    """Constrói o dicionário de resultados a partir da saída bruta do PrefixSpan."""
     result = []
     for i in range(len(mining_result)):
         result.append(remap_keys(mining_result[i], i + 1))
@@ -96,7 +88,6 @@ def build_mining_output(mining_result) -> dict:
 
 
 def mine(sequences, minsup: float = 0.08) -> dict:
-    """Minera padrões frequentes (PrefixSpan) a partir das sequências por usuário
-    (``events_by_user``), devolvendo ``{"1_sequences": {"sequences": [...]}, ...}``."""
+    """Mine per-user sequences into ``{"<n>_sequences": {"sequences": [...]}}``."""
     formatted = format_tf_data(generate_data(sequences))
     return build_mining_output(prefix_mining(formatted, minsup))

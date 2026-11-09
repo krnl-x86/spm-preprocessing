@@ -1,3 +1,4 @@
+"""Horizontal bar chart of the number of patterns per scenario, for each pair in SERIES."""
 import os
 import json
 import matplotlib.pyplot as plt
@@ -5,18 +6,16 @@ import matplotlib.ticker as ticker
 import numpy as np
 import sys
 
-# Config centralizada (antes duplicada no topo de cada script).
 sys.path.insert(0, "src")
 from spm.config import SCENERIES_NAMES as sceneries_names
 
-SOURCE = "mining"  # "mining" usa mining_results_; "sceneries" usa sceneries_results_
+SOURCE = "mining"  # "mining" reads mining_results/; "sceneries" reads sceneries_results/
 
-# Pares (COURSE, activity) a comparar — adicione ou remova conforme necessário
+# (course, activity) pairs to compare.
 SERIES = [
     (2060, 2),
     (2065, 1),
 ]
-
 
 
 def count_patterns(filepath):
@@ -55,7 +54,7 @@ def main():
         counts = []
         for name, path in zip(sceneries_names, paths):
             if not os.path.exists(path):
-                print(f"[aviso] arquivo não encontrado: {path}")
+                print(f"[warning] file not found: {path}")
                 counts.append(0)
             else:
                 counts.append(count_patterns(path))
@@ -109,7 +108,7 @@ def main():
     out_file = f"outputs/figures/patterns_per_scenario_{series_str}.png"
     os.makedirs("outputs/figures", exist_ok=True)
     plt.savefig(out_file, dpi=150)
-    print(f"Gráfico salvo em: {out_file}")
+    print(f"Saved: {out_file}")
     plt.show()
 
 

@@ -1,4 +1,3 @@
-"""Testes das transformações puras de simplificação."""
 from spm.simplification import (
     coalescing_hidden,
     coalescing_repeating,
@@ -20,7 +19,7 @@ def test_coalescing_repeating_removes_consecutive_duplicates():
 
 
 def test_coalescing_repeating_keeps_first_for_assignment_sub():
-    # Para assignment_sub a regra remove o índice i (mantém o segundo).
+    # For assignment_sub the first of the pair is removed, keeping the later one.
     events = _ev("assignment_sub", "assignment_sub")
     coalescing_repeating(events)
     assert len(events) == 1
@@ -40,7 +39,7 @@ def test_coalescing_hidden_keeps_unrelated_events():
 
 
 def test_spell_marks_long_run_as_some():
-    # Run de 4 "x" seguido de "y" (não-terminal): o primeiro vira _SOME.
+    # A run of 4 "x" before "y": the first one becomes x_SOME.
     events = _ev("x", "x", "x", "x", "y")
     spell(events)
     assert events[0]["event"] == "x_SOME"
@@ -50,7 +49,7 @@ def test_temporal_folding_splits_on_large_gap():
     events = [
         {"event": "a", "time": 0},
         {"event": "b", "time": 100},
-        {"event": "c", "time": 5000},   # gap 4900 > 3600 -> nova sessão
+        {"event": "c", "time": 5000},   # gap > 3600 s starts a new session
         {"event": "d", "time": 5100},
     ]
     sessions = temporal_folding(events, session_gap=3600)

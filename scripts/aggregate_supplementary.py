@@ -1,18 +1,7 @@
-"""Agrega o material suplementar do artigo em ``outputs/supplementary``.
+"""Collect the paper's supplementary material into outputs/supplementary/.
 
-Reune, num diretorio unico pronto para submissao:
-
-  csv/      -> os 3 CSVs consolidados (general_info, top_k, total) de
-               ``outputs/results/merged`` (gerados pelo merge_results.py)
-  figures/  -> histograma de padroes por cenario e grade de boxplots de cada
-               curso/atividade, renomeados para ``{curso}_activity{n}_...``
-  stats/    -> testes de hipotese por curso/atividade: omnibus e o CSV
-               longo consolidado dos pos-hoc (Tamhane e Dunn)
-  notebook/ -> versao HTML do notebook que documenta e valida o metodo
-
-Roda depois de ``merge_results.py``, ``combined_patterns_boxplots.py`` e
-``stats/scenario_hypothesis_tests.py``; avisa (sem falhar) sobre o que nao
-encontrar.
+Run after merge_results.py, viz/combined_patterns_boxplots.py and
+stats/scenario_hypothesis_tests.py. Missing inputs are reported, not fatal.
 """
 
 import os
@@ -30,7 +19,6 @@ MERGED_FILES = ["general_info.csv", "top_k.csv", "total.csv"]
 
 
 def find_activities():
-    """Lista os pares (curso, atividade) presentes em outputs/results."""
     pairs = []
     for course in sorted(os.listdir(RESULTS_DIR)):
         course_dir = os.path.join(RESULTS_DIR, course)
@@ -43,7 +31,6 @@ def find_activities():
 
 
 def copy(src, dst, missing):
-    """Copia src -> dst, criando o destino; registra ausencias em missing."""
     if not os.path.exists(src):
         missing.append(src)
         return False
@@ -56,17 +43,17 @@ def copy(src, dst, missing):
 def main():
     pairs = find_activities()
     if not pairs:
-        print(f"Erro: nenhum par curso/atividade encontrado em {RESULTS_DIR}.")
+        print(f"Error: no course/activity found in {RESULTS_DIR}.")
         sys.exit(1)
 
     missing = []
 
-    print("== CSVs consolidados ==")
+    print("== Merged CSVs ==")
     for filename in MERGED_FILES:
         copy(os.path.join(MERGED_DIR, filename),
              os.path.join(OUT_DIR, "csv", filename), missing)
 
-    print("== Figuras por curso/atividade ==")
+    print("== Figures per course/activity ==")
     for course, activity in pairs:
         fig_dir = os.path.join(FIGURES_DIR, str(course), str(activity))
         prefix = f"{course}_activity{activity}"
@@ -77,7 +64,7 @@ def main():
              os.path.join(OUT_DIR, "figures", f"{prefix}_metrics_boxplots.png"),
              missing)
 
-    print("== Testes de hipotese ==")
+    print("== Hypothesis tests ==")
     for course, activity in pairs:
         src_dir = os.path.join(STATS_DIR, str(course), str(activity))
         dst_dir = os.path.join(OUT_DIR, "stats", f"{course}_activity{activity}")
@@ -92,11 +79,11 @@ def main():
          missing)
 
     if missing:
-        print("\n[aviso] itens nao encontrados (gere-os e rode de novo):")
+        print("\n[warning] not found (generate them and run again):")
         for path in missing:
             print(f"  - {path}")
     total = sum(len(files) for _, _, files in os.walk(OUT_DIR))
-    print(f"\nMaterial suplementar em {OUT_DIR}: {total} arquivos.")
+    print(f"\nSupplementary material in {OUT_DIR}: {total} files.")
 
 
 if __name__ == "__main__":

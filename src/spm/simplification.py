@@ -1,15 +1,4 @@
-"""Núcleo de pré-processamento (simplificação) das sequências de eventos.
-
-Transforma logs crus do Moodle em sequências de eventos catalogados, aplicando
-as técnicas de simplificação de cada cenário (multilevel, temporal folding,
-coalescing, spell). Todas as funções operam em memória sobre DataFrames/listas
-e parâmetros explícitos — não tocam em disco.
-
-A função de alto nível é :func:`simplify`, que recebe os logs, o mapeamento de
-eventos e um cenário (dict de flags) e devolve a lista de sequências por usuário.
-A orquestração baseada em arquivos (ler CSVs, iterar os 24 cenários, gravar JSON)
-fica em :mod:`spm.pipeline`.
-"""
+"""Turn raw Moodle logs into per-user event sequences and apply the simplification techniques."""
 import re
 
 import pandas as pd
@@ -126,7 +115,7 @@ def generate_sequence_from_df(df, params: dict):
         e.pop(0)
     flag = False
     events = []
-    # collect events after the last submission event
+    # Keep only the events up to each user's last submission.
     if True or params.get("remove_event_category_extraction"):
         for event in reversed(e):
             if (re.match(r"^assignment_sub(_START|_END)?$", event["event"])) and not flag:
@@ -204,7 +193,7 @@ def classify_events(activity, first_access):
 
 
 def get_dates(quiz_df, assignment_id):
-    """Deriva (t_open, t_close) de uma atividade a partir do CSV de quizzes."""
+    """Return the activity's ``(t_open, t_close)`` from the quiz list."""
     t_open = quiz_df.query(f"id == {assignment_id}")["t_open"].iloc[0]
     t_close = quiz_df.query(f"id == {assignment_id}")["t_close"].iloc[0]
     return t_open, t_close
@@ -225,10 +214,10 @@ def split_by_grade(prepared_data, threshold=0.5):
 
 def simplify(logs_df, mapping_df, scenario, *, assignment_id, initial_date, final_date,
              grades_df=None, split_grade=False):
-    """Simplifica os logs de uma atividade segundo um ``scenario`` (dict de flags),
-    recortando pela janela ``[initial_date, final_date]`` e pelo ``assignment_id``.
-    Devolve a lista de sequências por usuário, ou ``(high, low)`` quando
-    ``split_grade`` e há ``grades_df``."""
+    """Build the per-user sequences of one activity for one scenario.
+
+    Returns a list of users, or ``(high, low)`` lists when ``split_grade`` is set.
+    """
     params = {
         "data": logs_df.sort_values("t"),
         "mapping": mapping_df,

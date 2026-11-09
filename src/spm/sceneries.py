@@ -1,12 +1,6 @@
-"""Matriz de cenarios do experimento.
+"""The 24 experiment scenarios: which simplification techniques each one applies."""
 
-Cada cenario e uma combinacao fixa das etapas de simplificacao (multilevel,
-spell, coalescing_repeating, coalescing_hidden, temporal folding). Como e a
-definicao do experimento em si, vive aqui como dado importavel. Os parametros
-que mudam a cada execucao (curso, atividade, assignment_id, minsup) vem por flags.
-"""
-
-# A ordem importa: o indice define o numero do cenario.
+# The list index is the scenario number.
 SCENERY_DEFINITIONS = [
     {"path": "0-zero", "multilevel": False, "spell": False, "coalescing_repeating": False, "coalescing_hidden": False, "tf": False},
     {"path": "1-first", "multilevel": True, "spell": False, "coalescing_repeating": True, "coalescing_hidden": True, "tf": False},

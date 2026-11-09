@@ -1,4 +1,3 @@
-"""Testes do parser da CLI e da resolução de parâmetros do pipeline."""
 import pytest
 
 from spm.cli import build_parser
@@ -12,7 +11,6 @@ def test_parser_pipeline_defaults():
     assert args.course == 2060
     assert args.activity == 2
     assert args.minsup == 0.08
-    # total_sequences agora é derivado de (course, activity) quando omitido.
     assert args.total_sequences is None
     assert args.use_split is False
     assert args.assignment_id is None

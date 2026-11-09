@@ -1,21 +1,7 @@
-"""Painel conjunto: barras + boxplots de 2060/2 e 2065/1 numa UNICA imagem.
+"""Paper figure: pattern counts per scenario and metric boxplots, for each pair in PAIRS.
 
-Gera um PNG com quatro paineis empilhados, na ordem usada no artigo:
-
-  (a) barras de padroes por cenario  -> 2060/2
-  (b) grade 2x3 de boxplots          -> 2060/2
-  (c) barras de padroes por cenario  -> 2065/1
-  (d) grade 2x3 de boxplots          -> 2065/1
-
-Os rotulos (a)-(d) sao gravados no topo esquerdo de cada painel. As fontes
-das barras estao escaladas para a largura de 18 polegadas do painel conjunto
-(as constantes antigas valiam para uma tela de 14): assim, quando o LaTeX
-reduzir a imagem para ``\\textwidth``, as anotacoes sobre as barras mantem a
-mesma legibilidade impressa da versao em arquivos separados.
-
-Alem do painel conjunto, regenera os pares de arquivos individuais de TODAS
-as atividades encontradas em ``outputs/results`` (``patterns_bars_*.png`` e
-``boxplots_grid_*.png``), usados no material suplementar.
+Writes one stacked PNG with panels (a)-(d), plus separate bar and boxplot PNGs for
+every course/activity in outputs/results (used in the supplementary material).
 """
 
 import os
@@ -30,25 +16,24 @@ import matplotlib.ticker as ticker
 sys.path.insert(0, "src")
 from spm.config import SCENERIES_NAMES as sceneries_names
 
-SOURCE = "mining"  # "mining" usa mining_results_; "sceneries" usa results/.../json
+SOURCE = "mining"  # "mining" reads mining_results/; "sceneries" reads results/.../json
 
-# Ordem dos pares (curso, atividade) empilhados no PNG final.
+# (course, activity) pairs, stacked top to bottom.
 PAIRS = [(2060, 2), (2065, 1)]
 
-FIG_WIDTH = 18.0     # largura unica da figura conjunta (polegadas)
-TAG_FONTSIZE = 16    # rotulos (a), (b), (c), (d)
+FIG_WIDTH = 18.0  # inches
+TAG_FONTSIZE = 16  # panel tags (a)-(d)
 
-# --- barras: painel baixo e largo + fontes escaladas p/ largura 18 (antes 14) ---
-BARS_HEIGHT = 1.8             # altura do painel de barras (1.4 * 18/14)
-BARS_ANNOT_FONTSIZE = 14      # numeros sobre as barras (11 * 18/14)
-BARS_LABEL_FONTSIZE = 17      # rotulo do eixo x ("Scenario")
-BARS_TICK_FONTSIZE = 14       # numeros de cenario / ticks do eixo y
-BARS_YHEADROOM = 1.35         # folga no topo p/ a anotacao da barra mais alta
-                              # nao invadir a linha superior do eixo
+# Bar panel sizes, scaled for the 18-inch-wide figure.
+BARS_HEIGHT = 1.8
+BARS_ANNOT_FONTSIZE = 14
+BARS_LABEL_FONTSIZE = 17
+BARS_TICK_FONTSIZE = 14
+BARS_YHEADROOM = 1.35  # headroom so the tallest bar's label stays inside the axes
 
-BOX_HEIGHT = 13.0             # altura da grade 2x3 (mantem o visual anterior)
+BOX_HEIGHT = 13.0
 
-# Variaveis dos boxplots (mesma ordem/rotulos do analysis.py)
+# Same order and labels as viz/analysis.py.
 VARIABLES = [
     "sequence_size",
     "avg_time_span",
@@ -60,9 +45,8 @@ VARIABLES = [
 
 
 def count_patterns(filepath):
-    """Conta padroes somando as listas em chaves ``*_sequences`` do JSON."""
     if not os.path.exists(filepath):
-        print(f"[aviso] arquivo nao encontrado: {filepath}")
+        print(f"[warning] file not found: {filepath}")
         return 0
     with open(filepath, encoding="utf-8") as f:
         data = json.load(f)
@@ -94,7 +78,6 @@ def prettify(title):
 
 
 def draw_bars(ax, sceneries, counts):
-    """Painel de barras: baixo e largo, com fontes grandes e legiveis."""
     x = np.arange(len(sceneries))
     bars = ax.bar(x, counts, color="#4c72b0", edgecolor="white", width=0.7)
     max_count = max(counts) if counts else 1
@@ -115,11 +98,10 @@ def draw_bars(ax, sceneries, counts):
     ax.yaxis.set_major_locator(ticker.MaxNLocator(nbins=3, integer=True))
     ax.grid(axis="y", linestyle="--", alpha=0.5)
     ax.margins(x=0.01)
-    ax.set_ylim(top=max_count * BARS_YHEADROOM)  # folga p/ as anotacoes
+    ax.set_ylim(top=max_count * BARS_YHEADROOM)
 
 
 def draw_boxplots(axes, df, sceneries):
-    """Grade 2x3 de boxplots (mantem o visual anterior)."""
     for ax, var in zip(axes.flat, VARIABLES):
         data_by_scenery = [
             df[df["scenery"] == s][var].dropna().values for s in sceneries
@@ -145,17 +127,16 @@ def draw_boxplots(axes, df, sceneries):
 
 
 def load_activity(course, activity, number_to_name):
-    """Carrega o total.csv e a contagem de padroes de um par (curso, atividade)."""
     csv_path = f"outputs/results/{course}/{activity}/total.csv"
-    print(f"Lendo {csv_path} ...")
+    print(f"Reading {csv_path} ...")
     df = pd.read_csv(csv_path, sep=";")
     df = df[df["scenery"].isin(list(number_to_name))]
 
     sceneries = sorted(df["scenery"].unique())
     if len(sceneries) == 0:
-        print(f"\nErro: nenhum cenario encontrado para {course}/{activity}.")
+        print(f"\nError: no scenario found for {course}/{activity}.")
         sys.exit(1)
-    print(f"Cenarios analisados: {sceneries}")
+    print(f"Scenarios: {sceneries}")
 
     counts = [
         count_patterns(pattern_path(SOURCE, course, activity, number_to_name[s]))
@@ -165,7 +146,6 @@ def load_activity(course, activity, number_to_name):
 
 
 def find_activities():
-    """Lista os pares (curso, atividade) presentes em outputs/results."""
     results_dir = "outputs/results"
     pairs = []
     for course in sorted(os.listdir(results_dir)):
@@ -179,7 +159,6 @@ def find_activities():
 
 
 def save_individual(course, activity, number_to_name):
-    """Salva o par de arquivos separados (barras e grade) de uma atividade."""
     df, sceneries, counts = load_activity(course, activity, number_to_name)
     out_dir = f"outputs/figures/boxplots/{course}/{activity}"
     os.makedirs(out_dir, exist_ok=True)
@@ -195,13 +174,12 @@ def save_individual(course, activity, number_to_name):
     box_file = os.path.join(out_dir, f"boxplots_grid_{course}a{activity}.png")
     fig.savefig(box_file, dpi=300, bbox_inches="tight")
     plt.close(fig)
-    print(f"Individuais salvos: {bars_file} e {box_file}")
+    print(f"Saved: {bars_file} and {box_file}")
 
 
 def main():
     plt.rcParams["font.size"] = 10
 
-    # Mapa numero-do-cenario -> nome (para achar o JSON de mineracao)
     number_to_name = {int(n.split("-")[0]): n for n in sceneries_names}
 
     total_height = len(PAIRS) * (BARS_HEIGHT + BOX_HEIGHT)
@@ -214,9 +192,7 @@ def main():
     for i, (course, activity) in enumerate(PAIRS):
         df, sceneries, counts = load_activity(course, activity, number_to_name)
 
-        # Rotulo no topo esquerdo de cada painel (suptitle alinhado a esquerda):
-        # o constrained layout reserva espaco pra ele, sem sobrepor os eixos,
-        # e por ficar dentro da area do painel nao ha ambiguidade entre blocos.
+        # Panel tag at the top left; constrained layout keeps it clear of the axes.
         sf_bars = subfigs[2 * i]
         draw_bars(sf_bars.subplots(), sceneries, counts)
         sf_bars.suptitle(f"({next(tags)})", x=0.005, ha="left",
@@ -233,7 +209,7 @@ def main():
     out_file = os.path.join(out_dir, f"patterns_boxplots_{parts}.png")
     fig.savefig(out_file, dpi=300, bbox_inches="tight")
     plt.close(fig)
-    print(f"Figura conjunta salva em: {out_file}")
+    print(f"Combined figure saved to: {out_file}")
 
     for course, activity in find_activities():
         save_individual(course, activity, number_to_name)
