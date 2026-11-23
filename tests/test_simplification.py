@@ -1,7 +1,11 @@
+import pandas as pd
+
+from spm.sceneries import SCENERY_DEFINITIONS
 from spm.simplification import (
     coalescing_hidden,
     coalescing_repeating,
     get_dates,
+    simplify,
     spell,
     split_by_grade,
     temporal_folding,
@@ -10,6 +14,38 @@ from spm.simplification import (
 
 def _ev(*names, start=1):
     return [{"event": n, "time": start + i} for i, n in enumerate(names)]
+
+
+def _course_log():
+    rows = [
+        (1, 1, 500, "core", "viewed", "course"),
+        (2, 1, 1100, "mod_quiz", "viewed", "course_module"),
+        (3, 1, 1130, "mod_quiz", "started", "attempt"),
+        (4, 1, 1730, "mod_quiz", "submitted", "attempt"),
+    ]
+    df = pd.DataFrame(rows, columns=["id", "userid", "t", "component", "action", "target"]).set_index("id")
+    df["assignment_id"] = 999
+    return df
+
+
+def _simplify(logs, mapping_df):
+    return simplify(logs, mapping_df, SCENERY_DEFINITIONS[0], assignment_id=999, initial_date=1000,
+                    final_date=9000)
+
+
+def test_simplify_adds_event_durations(mapping_df):
+    [user] = _simplify(_course_log(), mapping_df)
+    assert user["events"] == [[
+        {"event": "assignment_vis", "time": 1100, "duration": 30.0},
+        {"event": "assignment_try", "time": 1130, "duration": 600.0},
+        {"event": "assignment_sub", "time": 1730, "duration": 600.0},
+    ]]
+
+
+def test_simplify_keeps_precomputed_durations(mapping_df):
+    logs = _course_log().assign(duration_adj_s=42)
+    [user] = _simplify(logs, mapping_df)
+    assert {e["duration"] for e in user["events"][0]} == {42.0}
 
 
 def test_coalescing_repeating_removes_consecutive_duplicates():

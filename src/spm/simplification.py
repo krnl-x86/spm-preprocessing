@@ -3,17 +3,19 @@ import re
 
 import pandas as pd
 
+from .duration import estimate_durations
 
-def event_mapping(event, t: int, params: dict):
+
+def event_mapping(event, t: int, params: dict, duration=None):
     mapping = params["mapping"]
     mapped = mapping[(mapping.component == event[0]) & (mapping.action == event[1]) & (mapping.target == event[2])]
     e = mapped["class"].iloc[0]
-    result = {"event": e, "time": t}
     if params["multilevel"]:
         tf = params["initial_date"] + (params["final_date"] - params["initial_date"]) / 2
         e = e + "_START" if t <= tf else e + "_END"
-        result = {"event": e, "time": t}
-
+    result = {"event": e, "time": t}
+    if duration is not None:
+        result["duration"] = float(duration)
     return result
 
 
@@ -110,7 +112,9 @@ def spell(events):
 
 
 def generate_sequence_from_df(df, params: dict):
-    e = list(df.apply(lambda x: event_mapping([x.component, x.action, x.target], x.t, params), axis=1))
+    has_duration = "duration_adj_s" in df.columns
+    e = list(df.apply(lambda x: event_mapping([x.component, x.action, x.target], x.t, params,
+                                              x.duration_adj_s if has_duration else None), axis=1))
     if True or params.get("remove_temporal_windowing"):
         e.pop(0)
     flag = False
@@ -216,8 +220,12 @@ def simplify(logs_df, mapping_df, scenario, *, assignment_id, initial_date, fina
              grades_df=None, split_grade=False):
     """Build the per-user sequences of one activity for one scenario.
 
-    Returns a list of users, or ``(high, low)`` lists when ``split_grade`` is set.
+    Returns a list of users, or ``(high, low)`` lists when ``split_grade`` is set. Each event carries
+    ``duration`` in seconds, estimated on the whole course log by :func:`spm.duration.estimate_durations`;
+    a ``logs_df`` that already has ``duration_adj_s`` is used as is.
     """
+    if "duration_adj_s" not in logs_df.columns:
+        logs_df = estimate_durations(logs_df, mapping_df)
     params = {
         "data": logs_df.sort_values("t"),
         "mapping": mapping_df,

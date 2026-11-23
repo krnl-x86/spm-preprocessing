@@ -7,6 +7,7 @@ import time
 import pandas as pd
 
 from . import io
+from .duration import estimate_durations
 from .metrics import metrics as compute_metrics
 from .mining import mine
 from .sceneries import SCENERY_DEFINITIONS, SCENERIES_NAMES
@@ -71,6 +72,7 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
 
     logs_df = pd.read_csv(logs, index_col="id").sort_values("t")
     mapping_df = pd.read_csv(mapping)
+    logs_df = estimate_durations(logs_df, mapping_df)
     quiz_df = pd.read_csv(quiz)
     grades_df = pd.read_csv(grades) if grades else None
 
