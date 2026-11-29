@@ -1,8 +1,8 @@
 import pytest
 
 from spm.cli import build_parser
-from spm.pipeline import _expand_sceneries, resolve_assignment_id, resolve_total_sequences
-from spm.sceneries import SCENERIES_NAMES
+from spm.pipeline import _expand_sceneries, resolve_assignment_id, resolve_total_sequences, variant_dirs
+from spm.sceneries import BASE_SCENARIOS, SCENERIES_NAMES, variant_scenarios
 
 
 def test_parser_pipeline_defaults():
@@ -14,6 +14,29 @@ def test_parser_pipeline_defaults():
     assert args.total_sequences is None
     assert args.use_split is False
     assert args.assignment_id is None
+
+
+def test_parser_duration_defaults():
+    args = build_parser().parse_args(["pipeline", "-co", "2060", "-act", "2"])
+    assert args.variant == "F0"
+    assert args.filter_percentile == 10
+    assert (args.outlier_k, args.outlier_scale, args.min_user_occurrences) == (1.5, "log", 5)
+
+
+def test_parser_variant_choices():
+    assert build_parser().parse_args(["mine", "-co", "2060", "-act", "2", "--variant", "F1"]).variant == "F1"
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["mine", "-co", "2060", "-act", "2", "--variant", "F9"])
+
+
+def test_variants():
+    assert [s["path"] for s in variant_scenarios("F0")] == list(SCENERIES_NAMES)
+    f1 = [int(s["path"].split("-")[0]) for s in variant_scenarios("F1")]
+    assert f1 == BASE_SCENARIOS == [0, 3, 4, 7, 8, 9, 10, 11, 18, 19, 22, 23]
+    assert not any(s["coalescing_repeating"] or (s["tf"] and s["multilevel"]) for s in variant_scenarios("F1"))
+    assert variant_dirs("F0")["results"] == "outputs/results"
+    assert variant_dirs("F1") == {"sceneries": "outputs/F1/sceneries", "mining": "outputs/F1/mining_results",
+                                  "results": "outputs/F1/results"}
 
 
 def test_parser_subcommands_exist():

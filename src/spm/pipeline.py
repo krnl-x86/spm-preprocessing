@@ -10,8 +10,10 @@ from . import io
 from .duration import estimate_durations
 from .metrics import metrics as compute_metrics
 from .mining import mine
-from .sceneries import SCENERY_DEFINITIONS, SCENERIES_NAMES
+from .sceneries import SCENERY_DEFINITIONS, SCENERIES_NAMES, VARIANTS, variant_scenarios
 from .simplification import get_dates, simplify
+
+DEFAULT_FILTER_PERCENTILE = 10
 
 # Per course, indexed by activity number - 1.
 ASSIGNMENT_IDS = {
@@ -48,10 +50,20 @@ def resolve_total_sequences(course, activity, total_sequences=None):
     return totals[activity - 1]
 
 
-def _expand_sceneries(use_split):
+def variant_dirs(variant):
+    """Sequences, mining and results roots of a variant (F0 keeps the original outputs/ layout)."""
+    root = VARIANTS[variant]["root"]
+    return {"sceneries": f"{root}/sceneries", "mining": f"{root}/mining_results", "results": f"{root}/results"}
+
+
+def _names(scenarios):
+    return SCENERIES_NAMES if scenarios is None else [s["path"] for s in scenarios]
+
+
+def _expand_sceneries(use_split, names=SCENERIES_NAMES):
     if use_split:
-        return [f"{s}_{suffix}" for s in SCENERIES_NAMES for suffix in ["high", "low"]]
-    return list(SCENERIES_NAMES)
+        return [f"{s}_{suffix}" for s in names for suffix in ["high", "low"]]
+    return list(names)
 
 
 def _scenery_path(sceneries_dir, course, activity, scenery, use_split):
@@ -61,11 +73,15 @@ def _scenery_path(sceneries_dir, course, activity, scenery, use_split):
 
 def run_simplification(course, activity, assignment_id=None, *, logs=None, grades=None,
                        quiz=None, mapping=None, out_dir="outputs/sceneries", split_grade=False,
-                       filter_percentile=None):
+                       scenarios=None, filter_percentile=None, duration_options=None):
     """Write one JSON of simplified sequences per scenario to ``out_dir/{course}/{activity}``.
 
+    ``scenarios`` defaults to all 24 definitions; ``duration_options`` go to ``estimate_durations``.
     With ``filter_percentile`` the F1 filter is applied and ``filter_stats.csv`` is written there too.
+    The settings used are saved in ``run_params.json``.
     """
+    scenarios = SCENERY_DEFINITIONS if scenarios is None else scenarios
+    duration_options = duration_options or {}
     assignment_id = resolve_assignment_id(course, activity, assignment_id)
 
     base = f"data/raw/{course}"
@@ -76,7 +92,7 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
 
     logs_df = pd.read_csv(logs, index_col="id").sort_values("t")
     mapping_df = pd.read_csv(mapping)
-    logs_df = estimate_durations(logs_df, mapping_df)
+    logs_df = estimate_durations(logs_df, mapping_df, **duration_options)
     quiz_df = pd.read_csv(quiz)
     grades_df = pd.read_csv(grades) if grades else None
 
@@ -89,10 +105,14 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
 
     print(f"Simplification | course {course} activity {activity} assignment {assignment_id}")
     print(f"  dates: {initial_date} -> {final_date}")
-    print(f"  scenarios: {len(SCENERY_DEFINITIONS)} -> {scenery_dir}\n")
+    print(f"  scenarios: {len(scenarios)} -> {scenery_dir}\n")
+
+    with open(f"{scenery_dir}/run_params.json", "w") as file:
+        json.dump({"scenarios": _names(scenarios), "filter_percentile": filter_percentile,
+                   "duration_options": duration_options}, file, indent=2)
 
     filter_rows = []
-    for scenery in SCENERY_DEFINITIONS:
+    for scenery in scenarios:
         start = time.time()
         stats = {}
         result = simplify(
@@ -138,10 +158,10 @@ def _filter_rows(scenery, stats):
     ]
 
 
-def run_mining(course, activity, *, minsup=0.08, use_split=False,
+def run_mining(course, activity, *, minsup=0.08, use_split=False, scenarios=None,
                sceneries_dir="outputs/sceneries", out_dir="outputs/mining_results"):
     """Mine the patterns of every scenario into ``out_dir/{course}/{activity}``."""
-    sceneries = _expand_sceneries(use_split)
+    sceneries = _expand_sceneries(use_split, _names(scenarios))
     output_path = f"{out_dir}/{course}/{activity}"
 
     print(f"Mining | course {course} activity {activity}")
@@ -165,12 +185,12 @@ def run_mining(course, activity, *, minsup=0.08, use_split=False,
     print(f"\nMining finished: {output_path}")
 
 
-def run_metrics(course, activity, *, minsup=0.08, total_sequences=None, use_split=False,
+def run_metrics(course, activity, *, minsup=0.08, total_sequences=None, use_split=False, scenarios=None,
                 sceneries_dir="outputs/sceneries", mining_dir="outputs/mining_results",
                 out_dir="outputs/results"):
     """Compute per-scenario metrics and write the summary reports."""
     total_sequences = resolve_total_sequences(course, activity, total_sequences)
-    sceneries = _expand_sceneries(use_split)
+    sceneries = _expand_sceneries(use_split, _names(scenarios))
     mining_path = f"{mining_dir}/{course}/{activity}"
     results_path = f"{out_dir}/{course}/{activity}"
 
@@ -227,10 +247,18 @@ def run_metrics(course, activity, *, minsup=0.08, total_sequences=None, use_spli
 
 
 def run_pipeline(course, activity, assignment_id=None, *, minsup=0.08, total_sequences=None,
-                 use_split=False):
-    """Run simplification, mining and metrics for one course/activity."""
+                 use_split=False, variant="F0", filter_percentile=DEFAULT_FILTER_PERCENTILE,
+                 duration_options=None):
+    """Run simplification, mining and metrics of one variant for one course/activity."""
     assignment_id = resolve_assignment_id(course, activity, assignment_id)
     total_sequences = resolve_total_sequences(course, activity, total_sequences)
-    run_simplification(course, activity, assignment_id, split_grade=use_split)
-    run_mining(course, activity, minsup=minsup, use_split=use_split)
-    run_metrics(course, activity, minsup=minsup, total_sequences=total_sequences, use_split=use_split)
+    dirs = variant_dirs(variant)
+    scenarios = variant_scenarios(variant)
+    run_simplification(course, activity, assignment_id, split_grade=use_split, out_dir=dirs["sceneries"],
+                       scenarios=scenarios, duration_options=duration_options,
+                       filter_percentile=filter_percentile if VARIANTS[variant]["filter"] else None)
+    run_mining(course, activity, minsup=minsup, use_split=use_split, scenarios=scenarios,
+               sceneries_dir=dirs["sceneries"], out_dir=dirs["mining"])
+    run_metrics(course, activity, minsup=minsup, total_sequences=total_sequences, use_split=use_split,
+                scenarios=scenarios, sceneries_dir=dirs["sceneries"], mining_dir=dirs["mining"],
+                out_dir=dirs["results"])

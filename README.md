@@ -57,6 +57,7 @@ Useful options (see `spm <command> --help` for all of them):
 | `-ms`, `--minsup`          | `0.08`                     | Minimum support, as a fraction of sequences     |
 | `-ts`, `--total-sequences` | from course/activity       | Number of sequences counted as 100% support     |
 | `--use-split`              | off                        | Also split students into high/low grade groups  |
+| `--variant`                | `F0`                       | `F0` or `F1` (see [Event durations](#event-durations)) |
 
 The assignment IDs and sequence totals of courses 2060 and 2065 are stored in
 `src/spm/pipeline.py` (`ASSIGNMENT_IDS` and `TOTAL_SEQUENCES`). For any other
@@ -148,6 +149,31 @@ Each scenario switches a set of simplification techniques on or off:
 
 Scenario `0-zero` applies no technique and is the baseline. The full list is in
 `src/spm/sceneries.py`.
+
+## Event durations
+
+Each event gets a duration in seconds (`src/spm/duration.py`): the gap to the student's
+next event, or to the previous one for submissions and posts. Gaps above 1 hour end
+the session, and outliers (above Q3 + 1.5·IQR of log(1 + duration), per action) get the
+median of their action instead.
+
+The pipeline runs in one of two variants:
+
+| Variant | Scenarios | Filter | Output root |
+|---------|-----------|--------|-------------|
+| `F0` | all 24 | none (the current pipeline) | `outputs/` |
+| `F1` | 0, 3, 4, 7, 8, 9, 10, 11, 18, 19, 22, 23 | removes events shorter than the P10 of their action in the activity | `outputs/F1/` |
+
+```bash
+spm pipeline --course 2060 --activity 2 --variant F1
+```
+
+The F1 filter runs after temporal folding and before the other techniques, and never
+removes submissions, forum posts or chat messages. Time spans are computed from the
+unfiltered sessions. `--filter-percentile`, `--outlier-k`, `--outlier-scale` and
+`--min-user-occurrences` change the defaults; each run saves its settings in
+`sceneries/{course}/{activity}/run_params.json`, and F1 also writes `filter_stats.csv`
+there with the minimum and removed events per action.
 
 ## Project layout
 

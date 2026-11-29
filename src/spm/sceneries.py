@@ -1,4 +1,4 @@
-"""The 24 experiment scenarios: which simplification techniques each one applies."""
+"""The 24 experiment scenarios and the variants of the event-duration study."""
 
 # The list index is the scenario number.
 SCENERY_DEFINITIONS = [
@@ -34,3 +34,17 @@ SCENERY_DEFINITIONS = [
 ]
 
 SCENERIES_NAMES = [s["path"] for s in SCENERY_DEFINITIONS]
+
+# Event-duration study: the scenarios without CRPE and without TF + Multilevel.
+BASE_SCENARIOS = [0, 3, 4, 7, 8, 9, 10, 11, 18, 19, 22, 23]
+
+# F0 is the current pipeline (all 24 scenarios, written to outputs/); F1 adds the transit-event filter.
+VARIANTS = {
+    "F0": {"filter": False, "scenarios": list(range(len(SCENERY_DEFINITIONS))), "root": "outputs"},
+    "F1": {"filter": True, "scenarios": BASE_SCENARIOS, "root": "outputs/F1"},
+}
+
+
+def variant_scenarios(variant):
+    """The scenario definitions a variant runs."""
+    return [SCENERY_DEFINITIONS[i] for i in VARIANTS[variant]["scenarios"]]
