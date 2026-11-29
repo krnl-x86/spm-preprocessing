@@ -7,18 +7,21 @@ import pandas as pd
 
 
 def generate_data(data):
-    """One row per user session."""
-    rows = [
-        {
-            "key": item["key"],
-            "temporal_folding": item["temporal_folding"],
-            "grade": item["grade"],
-            "max_grade": item["max_grade"],
-            "events": event,
-        }
-        for item in data
-        for event in item["events"]
-    ]
+    """One row per user session, with ``t_start``/``t_end`` when the user has ``time_bounds``."""
+    rows = []
+    for item in data:
+        bounds = item.get("time_bounds")
+        for index, event in enumerate(item["events"]):
+            row = {
+                "key": item["key"],
+                "temporal_folding": item["temporal_folding"],
+                "grade": item["grade"],
+                "max_grade": item["max_grade"],
+                "events": event,
+            }
+            if bounds is not None:
+                row["t_start"], row["t_end"] = bounds[index]
+            rows.append(row)
     return pd.DataFrame(rows)
 
 
@@ -113,17 +116,23 @@ def get_sequence_grade(ids, data):
 
 
 def get_time_span(ids, data):
-    """Total span, mean span, first start and last end of the sequences of ``ids``."""
+    """Total span, mean span, first start and last end of the sequences of ``ids``.
+
+    Uses the ``t_start``/``t_end`` columns (session bounds before the F1 filter) when present.
+    """
     if not ids:
         return [0, 0, 0, 0]
 
-    filtered = data.loc[data["key"].isin(ids), "events"]
+    rows = data.loc[data["key"].isin(ids)]
 
-    if filtered.empty:
+    if rows.empty:
         return [0, 0, 0, 0]
 
-    start_times = filtered.apply(lambda x: x[0]["time"])
-    end_times = filtered.apply(lambda x: x[-1]["time"])
+    if "t_start" in rows.columns:
+        start_times, end_times = rows["t_start"], rows["t_end"]
+    else:
+        start_times = rows["events"].apply(lambda x: x[0]["time"])
+        end_times = rows["events"].apply(lambda x: x[-1]["time"])
 
     total_time = end_times.max() - start_times.min()
     avg_time = (end_times - start_times).mean()

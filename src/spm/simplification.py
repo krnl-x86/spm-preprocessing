@@ -1,21 +1,25 @@
 """Turn raw Moodle logs into per-user event sequences and apply the simplification techniques."""
 import re
+from collections import Counter
 
 import pandas as pd
 
-from .duration import estimate_durations
+from .duration import END_RECORDED, action_classes, estimate_durations
 
 
 def event_mapping(event, t: int, params: dict, duration=None):
     mapping = params["mapping"]
     mapped = mapping[(mapping.component == event[0]) & (mapping.action == event[1]) & (mapping.target == event[2])]
-    e = mapped["class"].iloc[0]
+    action = e = mapped["class"].iloc[0]
     if params["multilevel"]:
         tf = params["initial_date"] + (params["final_date"] - params["initial_date"]) / 2
         e = e + "_START" if t <= tf else e + "_END"
     result = {"event": e, "time": t}
     if duration is not None:
         result["duration"] = float(duration)
+        minimum = params.get("filter_minimums", {}).get(action)
+        if minimum is not None and duration < minimum:
+            result["_transit"] = True
     return result
 
 
@@ -131,7 +135,7 @@ def generate_sequence_from_df(df, params: dict):
     events = list(reversed(events))
 
     if not events:
-        return None
+        return None, None
 
     if params["tf"]:
         sessions = temporal_folding(events)
@@ -139,14 +143,50 @@ def generate_sequence_from_df(df, params: dict):
     else:
         sessions = [events]
 
+    bounds = None
+    if "filter_minimums" in params:
+        sessions, bounds = filter_transit_events(sessions, params)
+        if not sessions:
+            params["filter_stats"]["emptied_users"] += 1
+            return None, None
+
     for session in sessions:
-        if params["coalescing_repeating"]:
-            coalescing_repeating(session)
-        if params["coalescing_hidden"]:
-            coalescing_hidden(session, params["multilevel"])
-        if params["spell"]:
-            spell(session)
-    return sessions
+        apply_rules(session, params)
+    return sessions, bounds
+
+
+def apply_rules(session, params):
+    if params["coalescing_repeating"]:
+        coalescing_repeating(session)
+    if params["coalescing_hidden"]:
+        coalescing_hidden(session, params["multilevel"])
+    if params["spell"]:
+        spell(session)
+
+
+def filter_transit_events(sessions, params):
+    """Drop the events marked as transit (F1 filter) after temporal folding and before the other rules.
+
+    Returns the kept sessions and, for each, the ``[start, end]`` times the session would have without
+    the filter, so the time span metrics do not change with it.
+    """
+    stats = params["filter_stats"]
+    kept, bounds = [], []
+    for session in sessions:
+        unfiltered = [dict(event) for event in session]
+        apply_rules(unfiltered, params)
+        filtered = []
+        for event in session:
+            action = re.sub(r"_(START|END)$", "", event["event"])
+            stats["events"][action] += 1
+            if event.pop("_transit", False):
+                stats["removed"][action] += 1
+            else:
+                filtered.append(event)
+        if filtered:
+            kept.append(filtered)
+            bounds.append([unfiltered[0]["time"], unfiltered[-1]["time"]])
+    return kept, bounds
 
 
 def prepare_database(df, params: dict, grade_df=None) -> list:
@@ -155,9 +195,11 @@ def prepare_database(df, params: dict, grade_df=None) -> list:
     unique_users = unique_users["userid"].tolist()
 
     for userid in unique_users:
-        events = generate_sequence_from_df(df[df.userid == userid], params)
+        events, bounds = generate_sequence_from_df(df[df.userid == userid], params)
         if events:
             new_user = {"key": str(userid), "events": events, "temporal_folding": params["tf"]}
+            if bounds is not None:
+                new_user["time_bounds"] = bounds
             if grade_df is not None and not grade_df.empty:
                 user_grade = grade_df.query(f"userid == {userid}")["student_grade"]
                 if user_grade.empty:
@@ -217,12 +259,20 @@ def split_by_grade(prepared_data, threshold=0.5):
 
 
 def simplify(logs_df, mapping_df, scenario, *, assignment_id, initial_date, final_date,
-             grades_df=None, split_grade=False):
+             grades_df=None, split_grade=False, filter_percentile=None, filter_stats=None,
+             filter_exempt=END_RECORDED):
     """Build the per-user sequences of one activity for one scenario.
 
     Returns a list of users, or ``(high, low)`` lists when ``split_grade`` is set. Each event carries
     ``duration`` in seconds, estimated on the whole course log by :func:`spm.duration.estimate_durations`;
     a ``logs_df`` that already has ``duration_adj_s`` is used as is.
+
+    With ``filter_percentile`` (F1), events shorter than that percentile of their action's durations in
+    this activity are removed after temporal folding and before the other rules. Actions in
+    ``filter_exempt`` (by default the end-recorded ones, whose duration is the time the action took) are
+    never removed. Filtered users get
+    ``time_bounds`` with the unfiltered start and end of each session. ``filter_stats``, if given, is
+    filled with the minimum per action and the counts of events seen and removed.
     """
     if "duration_adj_s" not in logs_df.columns:
         logs_df = estimate_durations(logs_df, mapping_df)
@@ -240,6 +290,14 @@ def simplify(logs_df, mapping_df, scenario, *, assignment_id, initial_date, fina
     }
 
     first_access, activity_logs, grades = partitioning(params, grades_df)
+    if filter_percentile is not None:
+        actions = action_classes(activity_logs, mapping_df)
+        minimums = activity_logs["duration_adj_s"].groupby(actions).quantile(filter_percentile / 100)
+        params["filter_minimums"] = {a: m for a, m in minimums.items() if a not in filter_exempt}
+        params["filter_stats"] = filter_stats if filter_stats is not None else {}
+        params["filter_stats"].update(
+            minimum=params["filter_minimums"], events=Counter(), removed=Counter(), emptied_users=0
+        )
     activity_logs = classify_events(activity_logs, first_access)
     events_by_user = prepare_database(activity_logs, params, grades)
 

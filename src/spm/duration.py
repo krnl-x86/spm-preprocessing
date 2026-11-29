@@ -14,6 +14,11 @@ def _action_type(df, mapping_df, by):
     return classes.reindex(pd.MultiIndex.from_frame(df[KEYS])).to_numpy()
 
 
+def action_classes(df, mapping_df):
+    """The event_mapping class of each row of a log."""
+    return pd.Series(_action_type(df, mapping_df, "class"), index=df.index)
+
+
 def _per_user_or_global(df, mask, value, func, min_occurrences):
     """``func`` of ``value`` over the ``mask`` rows, per (user, action) when the user has enough of them,
     else per action, else over all masked rows."""

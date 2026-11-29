@@ -60,8 +60,12 @@ def _scenery_path(sceneries_dir, course, activity, scenery, use_split):
 
 
 def run_simplification(course, activity, assignment_id=None, *, logs=None, grades=None,
-                       quiz=None, mapping=None, out_dir="outputs/sceneries", split_grade=False):
-    """Write one JSON of simplified sequences per scenario to ``out_dir/{course}/{activity}``."""
+                       quiz=None, mapping=None, out_dir="outputs/sceneries", split_grade=False,
+                       filter_percentile=None):
+    """Write one JSON of simplified sequences per scenario to ``out_dir/{course}/{activity}``.
+
+    With ``filter_percentile`` the F1 filter is applied and ``filter_stats.csv`` is written there too.
+    """
     assignment_id = resolve_assignment_id(course, activity, assignment_id)
 
     base = f"data/raw/{course}"
@@ -87,12 +91,15 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
     print(f"  dates: {initial_date} -> {final_date}")
     print(f"  scenarios: {len(SCENERY_DEFINITIONS)} -> {scenery_dir}\n")
 
+    filter_rows = []
     for scenery in SCENERY_DEFINITIONS:
         start = time.time()
+        stats = {}
         result = simplify(
             logs_df, mapping_df, scenery,
             assignment_id=assignment_id, initial_date=initial_date, final_date=final_date,
             grades_df=grades_df, split_grade=split_grade,
+            filter_percentile=filter_percentile, filter_stats=stats,
         )
 
         if split_grade:
@@ -108,6 +115,27 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
             with open(out, "w+") as file:
                 json.dump(result, file, indent=2, default=lambda o: str(o))
         print(f"  {scenery['path']}: {(time.time() - start):.2f}s -> {out}")
+        if filter_percentile is not None:
+            filter_rows.extend(_filter_rows(scenery["path"], stats))
+
+    if filter_percentile is not None:
+        pd.DataFrame(filter_rows).to_csv(f"{scenery_dir}/filter_stats.csv", sep=";", index=False)
+        print(f"\n  filter stats -> {scenery_dir}/filter_stats.csv")
+
+
+def _filter_rows(scenery, stats):
+    """One row per action: the F1 minimum (empty when exempt) and how many events it removed."""
+    return [
+        {
+            "scenery": scenery,
+            "action": action,
+            "minimum_s": stats["minimum"].get(action),
+            "events": stats["events"][action],
+            "removed": stats["removed"][action],
+            "emptied_users": stats["emptied_users"],
+        }
+        for action in sorted(stats["minimum"].keys() | stats["events"].keys())
+    ]
 
 
 def run_mining(course, activity, *, minsup=0.08, use_split=False,

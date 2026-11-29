@@ -1,9 +1,13 @@
+from collections import Counter
+
 import pandas as pd
+import pytest
 
 from spm.sceneries import SCENERY_DEFINITIONS
 from spm.simplification import (
     coalescing_hidden,
     coalescing_repeating,
+    filter_transit_events,
     get_dates,
     simplify,
     spell,
@@ -40,6 +44,73 @@ def test_simplify_adds_event_durations(mapping_df):
         {"event": "assignment_try", "time": 1130, "duration": 600.0},
         {"event": "assignment_sub", "time": 1730, "duration": 600.0},
     ]]
+
+
+def _filter_params(**rules):
+    flags = {"coalescing_repeating": False, "coalescing_hidden": False, "spell": False, "multilevel": False}
+    flags.update(rules)
+    return {**flags, "filter_stats": {"events": Counter(), "removed": Counter(), "emptied_users": 0}}
+
+
+def test_filter_drops_transit_events_and_keeps_unfiltered_bounds():
+    sessions = [
+        [{"event": "assignment_vis", "time": 1, "_transit": True}, {"event": "assignment_try", "time": 2},
+         {"event": "assignment_sub", "time": 3}],
+        [{"event": "assignment_vis", "time": 10, "_transit": True}],
+    ]
+    params = _filter_params()
+    kept, bounds = filter_transit_events(sessions, params)
+    assert kept == [[{"event": "assignment_try", "time": 2}, {"event": "assignment_sub", "time": 3}]]
+    assert bounds == [[1, 3]]
+    assert params["filter_stats"]["removed"] == Counter(assignment_vis=2)
+    assert params["filter_stats"]["events"] == Counter(assignment_vis=2, assignment_try=1, assignment_sub=1)
+
+
+def test_filter_bounds_follow_the_rules_of_the_scenario():
+    session = [{"event": "assignment_vis", "time": 1}, {"event": "course_vis", "time": 2, "_transit": True},
+               {"event": "assignment_try", "time": 3}]
+    _, bounds = filter_transit_events([session], _filter_params(coalescing_hidden=True))
+    # Without the filter, CHCE keeps the first event (vis is not followed by try), so the span starts at 1.
+    assert bounds == [[1, 3]]
+
+
+def test_simplify_with_filter_removes_short_events_per_activity(mapping_df):
+    logs = pd.concat([_course_log(), pd.DataFrame(
+        [(5, 1, 1102, "mod_quiz", "viewed", "course_module", 999)],
+        columns=["id", "userid", "t", "component", "action", "target", "assignment_id"]).set_index("id")])
+    logs = logs.sort_values("t")
+    stats = {}
+    [user] = simplify(logs, mapping_df, SCENERY_DEFINITIONS[0], assignment_id=999, initial_date=1000,
+                      final_date=9000, filter_percentile=10, filter_stats=stats)
+    # Viewing durations in the activity are 2 s and 28 s: the P10 minimum (4.6 s) removes the first one.
+    assert [e["time"] for e in user["events"][0]] == [1102, 1130, 1730]
+    assert user["time_bounds"] == [[1100, 1730]]
+    assert stats["minimum"]["assignment_vis"] == pytest.approx(4.6)
+    assert stats["removed"] == Counter(assignment_vis=1)
+    assert stats["emptied_users"] == 0
+    assert "assignment_sub" not in stats["minimum"]
+
+
+@pytest.mark.parametrize("exempt, times", [
+    (None, [1102, 1130, 1730, 1735]),
+    ((), [1102, 1130, 1730]),
+])
+def test_end_recorded_events_are_exempt_by_default(mapping_df, exempt, times):
+    extra = pd.DataFrame(
+        [(5, 1, 1102, "mod_quiz", "viewed", "course_module", 999),
+         (6, 1, 1735, "mod_quiz", "submitted", "attempt", 999)],
+        columns=["id", "userid", "t", "component", "action", "target", "assignment_id"]).set_index("id")
+    logs = pd.concat([_course_log(), extra]).sort_values("t")
+    kwargs = {} if exempt is None else {"filter_exempt": exempt}
+    [user] = simplify(logs, mapping_df, SCENERY_DEFINITIONS[0], assignment_id=999, initial_date=1000,
+                      final_date=9000, filter_percentile=10, **kwargs)
+    # The 5 s submission is below the P10 of submissions; it is only removed when not exempt.
+    assert [e["time"] for e in user["events"][0]] == times
+
+
+def test_simplify_without_filter_has_no_time_bounds(mapping_df):
+    [user] = _simplify(_course_log(), mapping_df)
+    assert "time_bounds" not in user
 
 
 def test_simplify_keeps_precomputed_durations(mapping_df):

@@ -1,7 +1,9 @@
 from spm.metrics import (
     count_subsequence_occurrences,
     format_stat_with_std,
+    generate_data,
     get_supports,
+    get_time_span,
     is_subsequence,
     jaccard_distance,
     jaccard_similarity,
@@ -66,6 +68,13 @@ def test_metrics_end_to_end(sequences):
             assert "jaccard_distance" in seq
             assert "i_support" in seq
             assert seq["sequence_size"] == len(seq["sequence"])
+
+
+def test_time_span_uses_unfiltered_bounds_when_present(sequences):
+    assert get_time_span(["1"], generate_data(sequences)) == [2, 2, 1, 3]
+
+    filtered = [dict(sequences[0], time_bounds=[[0, 10]])]
+    assert get_time_span(["1"], generate_data(filtered)) == [10, 10, 0, 10]
 
 
 def test_metrics_empty_returns_none():
