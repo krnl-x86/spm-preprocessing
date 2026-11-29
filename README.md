@@ -169,7 +169,7 @@ spm pipeline --course 2060 --activity 2 --variant F1
 ```
 
 The F1 filter runs after temporal folding and before the other techniques, and never
-removes submissions, forum posts or chat messages. Time spans are computed from the
+removes quiz attempts, submissions, forum posts or chat messages. Time spans are computed from the
 unfiltered sessions. `--filter-percentile`, `--outlier-k`, `--outlier-scale` and
 `--min-user-occurrences` change the defaults; each run saves its settings in
 `sceneries/{course}/{activity}/run_params.json`, and F1 also writes `filter_stats.csv`

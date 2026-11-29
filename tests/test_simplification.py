@@ -88,14 +88,14 @@ def test_simplify_with_filter_removes_short_events_per_activity(mapping_df):
     assert stats["minimum"]["assignment_vis"] == pytest.approx(4.6)
     assert stats["removed"] == Counter(assignment_vis=1)
     assert stats["emptied_users"] == 0
-    assert "assignment_sub" not in stats["minimum"]
+    assert "assignment_sub" not in stats["minimum"] and "assignment_try" not in stats["minimum"]
 
 
 @pytest.mark.parametrize("exempt, times", [
     (None, [1102, 1130, 1730, 1735]),
     ((), [1102, 1130, 1730]),
 ])
-def test_end_recorded_events_are_exempt_by_default(mapping_df, exempt, times):
+def test_exempt_events_are_kept_by_default(mapping_df, exempt, times):
     extra = pd.DataFrame(
         [(5, 1, 1102, "mod_quiz", "viewed", "course_module", 999),
          (6, 1, 1735, "mod_quiz", "submitted", "attempt", 999)],

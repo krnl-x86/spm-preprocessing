@@ -6,6 +6,10 @@ import pandas as pd
 
 from .duration import END_RECORDED, action_classes, estimate_durations
 
+# Never removed by the F1 filter: the end-recorded actions, whose duration is the time the action took,
+# and quiz attempts, whose short starts lead straight to a submission.
+FILTER_EXEMPT = END_RECORDED + ("assignment_try",)
+
 
 def event_mapping(event, t: int, params: dict, duration=None):
     mapping = params["mapping"]
@@ -260,7 +264,7 @@ def split_by_grade(prepared_data, threshold=0.5):
 
 def simplify(logs_df, mapping_df, scenario, *, assignment_id, initial_date, final_date,
              grades_df=None, split_grade=False, filter_percentile=None, filter_stats=None,
-             filter_exempt=END_RECORDED):
+             filter_exempt=FILTER_EXEMPT):
     """Build the per-user sequences of one activity for one scenario.
 
     Returns a list of users, or ``(high, low)`` lists when ``split_grade`` is set. Each event carries
@@ -269,7 +273,7 @@ def simplify(logs_df, mapping_df, scenario, *, assignment_id, initial_date, fina
 
     With ``filter_percentile`` (F1), events shorter than that percentile of their action's durations in
     this activity are removed after temporal folding and before the other rules. Actions in
-    ``filter_exempt`` (by default the end-recorded ones, whose duration is the time the action took) are
+    ``filter_exempt`` (by default :data:`FILTER_EXEMPT`: the end-recorded ones and quiz attempts) are
     never removed. Filtered users get
     ``time_bounds`` with the unfiltered start and end of each session. ``filter_stats``, if given, is
     filled with the minimum per action and the counts of events seen and removed.
