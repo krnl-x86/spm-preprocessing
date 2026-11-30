@@ -11,14 +11,16 @@ def _add_common(parser):
     parser.add_argument("--variant", choices=sorted(VARIANTS), default="F0",
                         help="F0: current pipeline, 24 scenarios in outputs/; "
                              "F1: transit-event filter, 12 base scenarios in outputs/F1/; "
-                             "F2: F1 plus the :long suffix, in outputs/F2/ (default: F0)")
+                             "F2: F1 plus the :long suffix at P90, in outputs/F2/; "
+                             "F2-P75: the same at P75, in outputs/F2_P75/ (default: F0)")
 
 
 def _add_duration(parser):
     parser.add_argument("--filter-percentile", type=float, default=pipeline.DEFAULT_FILTER_PERCENTILE,
                         help="F1/F2: drop events below this percentile of their action (default: 10)")
-    parser.add_argument("--long-percentile", type=float, default=pipeline.DEFAULT_LONG_PERCENTILE,
-                        help="F2: add :long to events above this percentile of their action (default: 90)")
+    parser.add_argument("--long-percentile", type=float, default=None,
+                        help="F2/F2-P75: add :long to events above this percentile of their action "
+                             "(default: the variant's, 90 in F2 and 75 in F2-P75)")
     parser.add_argument("--outlier-k", type=float, default=1.5, help="Outlier fence Q3 + k*IQR (default: 1.5)")
     parser.add_argument("--outlier-scale", choices=["log", "linear"], default="log",
                         help="Scale of the outlier fence (default: log)")
@@ -36,7 +38,7 @@ def _filter_percentile(args):
 
 
 def _long_percentile(args):
-    return args.long_percentile if VARIANTS[args.variant]["long"] else None
+    return pipeline._variant_long(args.variant, args.long_percentile)
 
 
 def build_parser():

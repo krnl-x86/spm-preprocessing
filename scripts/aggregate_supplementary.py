@@ -1,7 +1,8 @@
 """Collect the paper's supplementary material into outputs/supplementary/.
 
-Run after merge_results.py, viz/combined_patterns_boxplots.py and
-stats/scenario_hypothesis_tests.py. Missing inputs are reported, not fatal.
+Run after merge_results.py, viz/combined_patterns_boxplots.py, stats/scenario_hypothesis_tests.py and,
+for the variant comparison, stats/variant_tests.py, stats/grade_association.py --summary and
+viz/variant_comparison.py. Missing inputs are reported, not fatal.
 """
 
 import os
@@ -12,10 +13,15 @@ RESULTS_DIR = "outputs/results"
 MERGED_DIR = os.path.join(RESULTS_DIR, "merged")
 FIGURES_DIR = "outputs/figures/boxplots"
 STATS_DIR = "outputs/stats"
+VARIANT_STATS_DIR = os.path.join(STATS_DIR, "variants")
+VARIANT_FIGURES_DIR = "outputs/figures/variants"
 NOTEBOOK_HTML = "notebooks/scenario_hypothesis_tests.html"
 OUT_DIR = "outputs/supplementary"
 
 MERGED_FILES = ["general_info.csv", "top_k.csv", "total.csv"]
+VARIANT_FILES = ["variant_metrics.csv", "variant_tests.csv", "long_marks.csv", "grade_summary.csv",
+                 "grade_tests.csv", "grade_by_long.csv"]
+VARIANT_FIGURES = ["patterns_vs_f0.png", "jaccard_by_scenario.png", "long_marks.png", "grade_significance.png"]
 
 
 def find_activities():
@@ -72,6 +78,14 @@ def main():
              os.path.join(dst_dir, "omnibus.csv"), missing)
         copy(os.path.join(src_dir, f"{course}_activity{activity}_posthoc.csv"),
              os.path.join(dst_dir, "posthoc.csv"), missing)
+
+    print("== Variant comparison ==")
+    for filename in VARIANT_FILES:
+        copy(os.path.join(VARIANT_STATS_DIR, filename),
+             os.path.join(OUT_DIR, "variants", filename), missing)
+    for filename in VARIANT_FIGURES:
+        copy(os.path.join(VARIANT_FIGURES_DIR, filename),
+             os.path.join(OUT_DIR, "variants", "figures", filename), missing)
 
     print("== Notebook ==")
     copy(NOTEBOOK_HTML,

@@ -14,7 +14,7 @@ from .sceneries import SCENERY_DEFINITIONS, SCENERIES_NAMES, VARIANTS, variant_s
 from .simplification import get_dates, simplify
 
 DEFAULT_FILTER_PERCENTILE = 10
-DEFAULT_LONG_PERCENTILE = 90
+DEFAULT_LONG_PERCENTILE = VARIANTS["F2"]["long"]
 
 # Per course, indexed by activity number - 1.
 ASSIGNMENT_IDS = {
@@ -145,6 +145,13 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
         print(f"\n  filter stats -> {scenery_dir}/filter_stats.csv")
 
 
+def _variant_long(variant, long_percentile=None):
+    """The long percentile a variant runs with: the override if given, else its own; None without :long."""
+    if VARIANTS[variant]["long"] is None:
+        return None
+    return VARIANTS[variant]["long"] if long_percentile is None else long_percentile
+
+
 def _filter_rows(scenery, stats):
     """One row per action: the F1 minimum (empty when exempt), how many events it removed and, with
     the :long suffix, its threshold and how many kept events got it."""
@@ -252,8 +259,11 @@ def run_metrics(course, activity, *, minsup=0.08, total_sequences=None, use_spli
 
 def run_pipeline(course, activity, assignment_id=None, *, minsup=0.08, total_sequences=None,
                  use_split=False, variant="F0", filter_percentile=DEFAULT_FILTER_PERCENTILE,
-                 long_percentile=DEFAULT_LONG_PERCENTILE, duration_options=None):
-    """Run simplification, mining and metrics of one variant for one course/activity."""
+                 long_percentile=None, duration_options=None):
+    """Run simplification, mining and metrics of one variant for one course/activity.
+
+    ``long_percentile`` overrides the variant's own (90 in F2, 75 in F2-P75); it is ignored by F0 and F1.
+    """
     assignment_id = resolve_assignment_id(course, activity, assignment_id)
     total_sequences = resolve_total_sequences(course, activity, total_sequences)
     dirs = variant_dirs(variant)
@@ -261,7 +271,7 @@ def run_pipeline(course, activity, assignment_id=None, *, minsup=0.08, total_seq
     run_simplification(course, activity, assignment_id, split_grade=use_split, out_dir=dirs["sceneries"],
                        scenarios=scenarios, duration_options=duration_options,
                        filter_percentile=filter_percentile if VARIANTS[variant]["filter"] else None,
-                       long_percentile=long_percentile if VARIANTS[variant]["long"] else None)
+                       long_percentile=_variant_long(variant, long_percentile))
     run_mining(course, activity, minsup=minsup, use_split=use_split, scenarios=scenarios,
                sceneries_dir=dirs["sceneries"], out_dir=dirs["mining"])
     run_metrics(course, activity, minsup=minsup, total_sequences=total_sequences, use_split=use_split,

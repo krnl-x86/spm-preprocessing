@@ -1,0 +1,117 @@
+"""Figures comparing the variants (F0, F1, F2, F2-P75), from the CSVs in outputs/stats/variants/.
+
+Run after stats/variant_tests.py and stats/grade_association.py --summary. Writes to
+outputs/figures/variants/:
+    patterns_vs_f0.png      mean number of patterns per scenario, as a share of F0
+    jaccard_by_scenario.png mean Jaccard diversity per scenario
+    long_marks.png          share of events marked :long per action, P90 and P75
+    grade_significance.png  share of grade-significant patterns per variant, with and without :long
+
+Usage:
+    python scripts/viz/variant_comparison.py
+"""
+
+import os
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+STATS_DIR = "outputs/stats/variants"
+OUT_DIR = "outputs/figures/variants"
+COLORS = {"F0": "#9aa1a9", "F1": "#2a78d6", "F2": "#eb6834", "F2-P75": "#1baf7a"}
+LABELS = {"F0": "F0", "F1": "F1", "F2": "F2 (P90)", "F2-P75": "F2 (P75)"}
+
+
+def grouped_bars(ax, categories, series, values, width=0.8):
+    step = width / len(series)
+    x = np.arange(len(categories))
+    for i, name in enumerate(series):
+        ax.bar(x - width / 2 + step * (i + 0.5), [values[name][c] for c in categories], step * 0.92,
+               color=COLORS[name], label=LABELS[name])
+    ax.set_xticks(x, [str(c) for c in categories])
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(axis="y", color="#e5e7ea", linewidth=0.8)
+    ax.set_axisbelow(True)
+
+
+def save(fig, name):
+    path = os.path.join(OUT_DIR, name)
+    fig.tight_layout()
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    print(f"  {path}")
+
+
+def main():
+    os.makedirs(OUT_DIR, exist_ok=True)
+    metrics = pd.read_csv(f"{STATS_DIR}/variant_metrics.csv", sep=";")
+    variants = [v for v in COLORS if v in set(metrics.variant)]
+    scenarios = sorted(metrics.scenario.unique())
+    mean = metrics.groupby(["variant", "scenario"])[["patterns", "jaccard"]].mean()
+
+    fig, ax = plt.subplots(figsize=(10, 4))
+    rel = {v: {s: mean.loc[(v, s), "patterns"] / mean.loc[("F0", s), "patterns"] * 100 for s in scenarios}
+           for v in variants if v != "F0"}
+    grouped_bars(ax, scenarios, list(rel), rel)
+    ax.axhline(100, color=COLORS["F0"], linestyle="--", linewidth=1, label="F0")
+    ax.set_xlabel("Scenario")
+    ax.set_ylabel("Patterns (% of F0)")
+    ax.legend(frameon=False, ncol=4)
+    save(fig, "patterns_vs_f0.png")
+
+    fig, ax = plt.subplots(figsize=(6, 5.5))
+    for i, s in enumerate(scenarios):
+        vals = [mean.loc[(v, s), "jaccard"] for v in variants]
+        ax.plot([min(vals), max(vals)], [i, i], color="#d5d9de", linewidth=2, zorder=1)
+        for v, val in zip(variants, vals):
+            ax.scatter(val, i, s=40, color=COLORS[v], edgecolor="white", linewidth=1, zorder=2,
+                       label=LABELS[v] if i == 0 else None)
+    ax.set_yticks(range(len(scenarios)), [f"scenario {s}" for s in scenarios])
+    ax.invert_yaxis()
+    ax.set_xlabel("Jaccard diversity")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(axis="x", color="#e5e7ea", linewidth=0.8)
+    ax.legend(frameon=False, ncol=2, loc="lower right")
+    save(fig, "jaccard_by_scenario.png")
+
+    marks = pd.read_csv(f"{STATS_DIR}/long_marks.csv", sep=";")
+    long_variants = [v for v in variants if v in set(marks.variant)]
+    actions = (marks[marks.variant == long_variants[-1]].sort_values("long_pct_of_kept", ascending=False).action.tolist())
+    vals = {v: marks[marks.variant == v].set_index("action").long_pct_of_kept.to_dict() for v in long_variants}
+    fig, ax = plt.subplots(figsize=(9, 4))
+    grouped_bars(ax, actions, long_variants, vals)
+    ax.set_xticks(range(len(actions)), actions, rotation=30, ha="right")
+    ax.set_ylabel("Events marked :long (%)")
+    ax.legend(frameon=False)
+    save(fig, "long_marks.png")
+
+    by_long_path = f"{STATS_DIR}/grade_by_long.csv"
+    summary_path = f"{STATS_DIR}/grade_summary.csv"
+    if os.path.exists(by_long_path) and os.path.exists(summary_path):
+        summary = pd.read_csv(summary_path, sep=";")
+        by_long = pd.read_csv(by_long_path, sep=";")
+        overall = summary.groupby("variant")[["significant", "patterns"]].sum()
+        groups = [(LABELS[v], overall.loc[v, "significant"] / overall.loc[v, "patterns"] * 100, COLORS[v], None)
+                  for v in variants]
+        for v in long_variants:
+            for has_long, hatch in ((True, None), (False, "//")):
+                row = by_long[(by_long.variant == v) & (by_long.long == has_long)].iloc[0]
+                groups.append((f"{LABELS[v]}\n{'with' if has_long else 'without'} :long", row.share * 100,
+                               COLORS[v], hatch))
+        fig, ax = plt.subplots(figsize=(10, 4))
+        for i, (label, value, color, hatch) in enumerate(groups):
+            ax.bar(i, value, 0.7, color=color, hatch=hatch, edgecolor="white" if hatch else color)
+            ax.text(i, value + 0.8, f"{value:.0f}%", ha="center", fontsize=9)
+        ax.set_xticks(range(len(groups)), [g[0] for g in groups], fontsize=9)
+        ax.set_ylabel("Grade-significant patterns (%)")
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(axis="y", color="#e5e7ea", linewidth=0.8)
+        ax.set_axisbelow(True)
+        save(fig, "grade_significance.png")
+    else:
+        print("[warning] grade_summary.csv or grade_by_long.csv not found; run stats/grade_association.py --summary")
+
+
+if __name__ == "__main__":
+    main()

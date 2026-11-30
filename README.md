@@ -57,7 +57,7 @@ Useful options (see `spm <command> --help` for all of them):
 | `-ms`, `--minsup`          | `0.08`                     | Minimum support, as a fraction of sequences     |
 | `-ts`, `--total-sequences` | from course/activity       | Number of sequences counted as 100% support     |
 | `--use-split`              | off                        | Also split students into high/low grade groups  |
-| `--variant`                | `F0`                       | `F0`, `F1` or `F2` (see [Event durations](#event-durations)) |
+| `--variant`                | `F0`                       | `F0`, `F1`, `F2` or `F2-P75` (see [Event durations](#event-durations)) |
 
 The assignment IDs and sequence totals of courses 2060 and 2065 are stored in
 `src/spm/pipeline.py` (`ASSIGNMENT_IDS` and `TOTAL_SEQUENCES`). For any other
@@ -164,6 +164,7 @@ The pipeline runs in one of two variants:
 | `F0` | all 24 | none (the current pipeline) | `outputs/` |
 | `F1` | 0, 3, 4, 7, 8, 9, 10, 11, 18, 19, 22, 23 | removes events shorter than the P10 of their action in the activity | `outputs/F1/` |
 | `F2` | same as F1 | the F1 filter, plus `:long` on events longer than the P90 of their action in the activity | `outputs/F2/` |
+| `F2-P75` | same as F1 | as F2, with the P75 (sensitivity check) | `outputs/F2_P75/` |
 
 ```bash
 spm pipeline --course 2060 --activity 2 --variant F1
@@ -200,12 +201,16 @@ outputs/        generated files (not versioned)
 ## Scripts
 
 The scripts in `scripts/` are run from the repository root after the pipeline.
-They read `outputs/results/` and are not part of the library.
+They read `outputs/results/` (and, for the variant comparison, `outputs/F1/`, `outputs/F2/`
+and `outputs/F2_P75/`) and are not part of the library.
 
 | Script                                   | Purpose                                                    |
 |------------------------------------------|------------------------------------------------------------|
 | `stats/scenario_hypothesis_tests.py`     | Tests whether the scenarios differ (Welch's ANOVA, Kruskal–Wallis, post-hoc tests). Needs `stats`. |
-| `merge_results.py`                       | Merges the results of every course/activity into `outputs/results/merged/` |
+| `merge_results.py`                       | Merges the results of every variant and course/activity into `outputs/results/merged/`, with `variant`, `course` and `activity` columns |
+| `stats/variant_tests.py`                 | Compares the variants on the base scenarios (paired Wilcoxon over activity x scenario) into `outputs/stats/variants/`. Needs `stats`. |
+| `stats/grade_association.py`             | Tests each pattern's association with the grade (Mann–Whitney, BH, students with grade > 0) and compares the variants. Needs `stats`. |
+| `viz/variant_comparison.py`              | Figures of the variant comparison into `outputs/figures/variants/`. Needs `viz`. |
 | `viz/combined_patterns_boxplots.py`      | Pattern bar charts and boxplots used in the paper. Needs `viz`. |
 | `aggregate_supplementary.py`             | Collects CSVs, figures and stats into `outputs/supplementary/` |
 | `viz/`, `scenario_metrics.py`, others    | Older analysis and plotting helpers                        |

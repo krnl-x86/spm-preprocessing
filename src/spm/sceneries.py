@@ -39,11 +39,13 @@ SCENERIES_NAMES = [s["path"] for s in SCENERY_DEFINITIONS]
 BASE_SCENARIOS = [0, 3, 4, 7, 8, 9, 10, 11, 18, 19, 22, 23]
 
 # F0 is the current pipeline (all 24 scenarios, written to outputs/); F1 adds the transit-event filter;
-# F2 adds the :long suffix on top of F1.
+# F2 adds the :long suffix (P90) on top of F1; F2-P75 is the same with the P75, as a sensitivity check.
+# ``long`` is the default long percentile of the variant (None: no suffix).
 VARIANTS = {
-    "F0": {"filter": False, "long": False, "scenarios": list(range(len(SCENERY_DEFINITIONS))), "root": "outputs"},
-    "F1": {"filter": True, "long": False, "scenarios": BASE_SCENARIOS, "root": "outputs/F1"},
-    "F2": {"filter": True, "long": True, "scenarios": BASE_SCENARIOS, "root": "outputs/F2"},
+    "F0": {"filter": False, "long": None, "scenarios": list(range(len(SCENERY_DEFINITIONS))), "root": "outputs"},
+    "F1": {"filter": True, "long": None, "scenarios": BASE_SCENARIOS, "root": "outputs/F1"},
+    "F2": {"filter": True, "long": 90, "scenarios": BASE_SCENARIOS, "root": "outputs/F2"},
+    "F2-P75": {"filter": True, "long": 75, "scenarios": BASE_SCENARIOS, "root": "outputs/F2_P75"},
 }
 
 
