@@ -36,8 +36,8 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/AkiraTorres/spm-preprocessing"
-Repository = "https://github.com/AkiraTorres/spm-preprocessing"
+Homepage = "https://github.com/krnl/spm-preprocessing"
+Repository = "https://github.com/krnl/spm-preprocessing"
 
 [project.optional-dependencies]
 gsp = ["gsppy"]                       # GSP miner (spm.mining.gsp_mining), not used by default
