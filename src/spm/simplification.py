@@ -10,6 +10,12 @@ from .duration import END_RECORDED, action_classes, estimate_durations
 # and quiz attempts, whose short starts lead straight to a submission.
 FILTER_EXEMPT = END_RECORDED + ("assignment_try",)
 
+# Appended to events longer than the long-percentile of their action (F2). CHCE, CRPE and Spell compare
+# full names, so ``forum_vis:long`` is a different event from ``forum_vis``.
+LONG_SUFFIX = ":long"
+# A submission, with or without the multilevel and long suffixes.
+SUBMISSION = re.compile(r"^assignment_sub(_START|_END)?(:long)?$")
+
 
 def event_mapping(event, t: int, params: dict, duration=None):
     mapping = params["mapping"]
@@ -24,6 +30,9 @@ def event_mapping(event, t: int, params: dict, duration=None):
         minimum = params.get("filter_minimums", {}).get(action)
         if minimum is not None and duration < minimum:
             result["_transit"] = True
+        threshold = params.get("long_thresholds", {}).get(action)
+        if threshold is not None and duration > threshold:
+            result["_long"] = True
     return result
 
 
@@ -83,7 +92,7 @@ def coalescing_repeating(events):
     for i in range(len(events)):
         try:
             if events[i]["event"] == events[i + 1]["event"]:
-                if re.match(r"^assignment_sub(_START|_END)?$", events[i]["event"]):
+                if SUBMISSION.match(events[i]["event"]):
                     remove_indexes.append(i)
                 else:
                     remove_indexes.append(i + 1)
@@ -104,7 +113,7 @@ def spell(events):
                 spell_length += 1
                 index += 1
             if events[i]["event"] == events[i + 1]["event"]:
-                if re.match(r"^assignment_sub(_START|_END)?$", events[i]["event"]):
+                if SUBMISSION.match(events[i]["event"]):
                     remove_indexes.append(i)
                 else:
                     remove_indexes.append(i + 1)
@@ -153,6 +162,8 @@ def generate_sequence_from_df(df, params: dict):
         if not sessions:
             params["filter_stats"]["emptied_users"] += 1
             return None, None
+    if "long_thresholds" in params:
+        mark_long_events(sessions, params)
 
     for session in sessions:
         apply_rules(session, params)
@@ -191,6 +202,19 @@ def filter_transit_events(sessions, params):
             kept.append(filtered)
             bounds.append([unfiltered[0]["time"], unfiltered[-1]["time"]])
     return kept, bounds
+
+
+def mark_long_events(sessions, params):
+    """Add :data:`LONG_SUFFIX` to the events flagged as long, after the F1 filter and before the rules.
+
+    Counts the long events per base action in ``params["filter_stats"]["long"]``.
+    """
+    stats = params["filter_stats"]
+    for session in sessions:
+        for event in session:
+            if event.pop("_long", False):
+                stats["long"][re.sub(r"_(START|END)$", "", event["event"])] += 1
+                event["event"] += LONG_SUFFIX
 
 
 def prepare_database(df, params: dict, grade_df=None) -> list:
@@ -264,7 +288,7 @@ def split_by_grade(prepared_data, threshold=0.5):
 
 def simplify(logs_df, mapping_df, scenario, *, assignment_id, initial_date, final_date,
              grades_df=None, split_grade=False, filter_percentile=None, filter_stats=None,
-             filter_exempt=FILTER_EXEMPT):
+             filter_exempt=FILTER_EXEMPT, long_percentile=None):
     """Build the per-user sequences of one activity for one scenario.
 
     Returns a list of users, or ``(high, low)`` lists when ``split_grade`` is set. Each event carries
@@ -277,6 +301,10 @@ def simplify(logs_df, mapping_df, scenario, *, assignment_id, initial_date, fina
     never removed. Filtered users get
     ``time_bounds`` with the unfiltered start and end of each session. ``filter_stats``, if given, is
     filled with the minimum per action and the counts of events seen and removed.
+
+    With ``long_percentile`` (F2), events longer than that percentile of their action in this activity
+    get the :data:`LONG_SUFFIX`, after the filter and before CRPE, CHCE and Spell, which treat them as
+    different events. ``filter_stats`` then also gets the threshold and the count of long events per action.
     """
     if "duration_adj_s" not in logs_df.columns:
         logs_df = estimate_durations(logs_df, mapping_df)
@@ -302,6 +330,12 @@ def simplify(logs_df, mapping_df, scenario, *, assignment_id, initial_date, fina
         params["filter_stats"].update(
             minimum=params["filter_minimums"], events=Counter(), removed=Counter(), emptied_users=0
         )
+    if long_percentile is not None:
+        actions = action_classes(activity_logs, mapping_df)
+        thresholds = activity_logs["duration_adj_s"].groupby(actions).quantile(long_percentile / 100)
+        params["long_thresholds"] = thresholds.to_dict()
+        params["filter_stats"] = params.get("filter_stats", filter_stats if filter_stats is not None else {})
+        params["filter_stats"].update(long_threshold=params["long_thresholds"], long=Counter())
     activity_logs = classify_events(activity_logs, first_access)
     events_by_user = prepare_database(activity_logs, params, grades)
 

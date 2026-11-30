@@ -20,6 +20,7 @@ def test_parser_duration_defaults():
     args = build_parser().parse_args(["pipeline", "-co", "2060", "-act", "2"])
     assert args.variant == "F0"
     assert args.filter_percentile == 10
+    assert args.long_percentile == 90
     assert (args.outlier_k, args.outlier_scale, args.min_user_occurrences) == (1.5, "log", 5)
 
 
@@ -37,6 +38,9 @@ def test_variants():
     assert variant_dirs("F0")["results"] == "outputs/results"
     assert variant_dirs("F1") == {"sceneries": "outputs/F1/sceneries", "mining": "outputs/F1/mining_results",
                                   "results": "outputs/F1/results"}
+    assert variant_scenarios("F2") == variant_scenarios("F1")
+    assert variant_dirs("F2")["results"] == "outputs/F2/results"
+    assert build_parser().parse_args(["mine", "-co", "2060", "-act", "2", "--variant", "F2"]).variant == "F2"
 
 
 def test_parser_subcommands_exist():

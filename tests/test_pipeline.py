@@ -36,14 +36,14 @@ def test_filtered_variant_end_to_end(tmp_path, mapping_df, monkeypatch):
     dirs = {"sceneries": "out/sceneries", "mining": "out/mining", "results": "out/results"}
 
     run_simplification(1, 1, 999, out_dir=dirs["sceneries"], scenarios=scenarios, filter_percentile=50,
-                       duration_options={"outlier_k": 3}, **files)
+                       long_percentile=50, duration_options={"outlier_k": 3}, **files)
     run_mining(1, 1, minsup=0.5, scenarios=scenarios, sceneries_dir=dirs["sceneries"], out_dir=dirs["mining"])
     run_metrics(1, 1, minsup=0.5, total_sequences=6, scenarios=scenarios, sceneries_dir=dirs["sceneries"],
                 mining_dir=dirs["mining"], out_dir=dirs["results"])
 
     out = tmp_path / "out"
     params = json.loads((out / "sceneries/1/1/run_params.json").read_text())
-    assert params == {"scenarios": ["0-zero", "7-seventh"], "filter_percentile": 50,
+    assert params == {"scenarios": ["0-zero", "7-seventh"], "filter_percentile": 50, "long_percentile": 50,
                       "duration_options": {"outlier_k": 3}}
     assert sorted(p.name for p in (out / "sceneries/1/1").glob("*.json")) == [
         "0-zero.json", "7-seventh.json", "run_params.json"]
@@ -53,10 +53,12 @@ def test_filtered_variant_end_to_end(tmp_path, mapping_df, monkeypatch):
     assert zero.loc["assignment_vis", "removed"] == 3
     assert zero.loc["assignment_sub", "removed"] == 0 and pd.isna(zero.loc["assignment_sub", "minimum_s"])
     assert (stats["emptied_users"] == 0).all()
+    assert zero.loc["assignment_vis", "long"] == 3 and zero["long_threshold_s"].notna().all()
 
     users = json.loads((out / "sceneries/1/1/0-zero.json").read_text())
     assert all(len(u["events"][0]) == 3 for u in users if int(u["key"]) % 2)
     assert all("time_bounds" in u for u in users)
+    assert any(e["event"].endswith(":long") for u in users for e in u["events"][0])
 
     general = pd.read_csv(out / "results/1/1/general_info.csv", sep=";")
     assert sorted(general["scenery"].astype(int)) == [0, 7]

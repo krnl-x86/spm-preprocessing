@@ -38,10 +38,12 @@ SCENERIES_NAMES = [s["path"] for s in SCENERY_DEFINITIONS]
 # Event-duration study: the scenarios without CRPE and without TF + Multilevel.
 BASE_SCENARIOS = [0, 3, 4, 7, 8, 9, 10, 11, 18, 19, 22, 23]
 
-# F0 is the current pipeline (all 24 scenarios, written to outputs/); F1 adds the transit-event filter.
+# F0 is the current pipeline (all 24 scenarios, written to outputs/); F1 adds the transit-event filter;
+# F2 adds the :long suffix on top of F1.
 VARIANTS = {
-    "F0": {"filter": False, "scenarios": list(range(len(SCENERY_DEFINITIONS))), "root": "outputs"},
-    "F1": {"filter": True, "scenarios": BASE_SCENARIOS, "root": "outputs/F1"},
+    "F0": {"filter": False, "long": False, "scenarios": list(range(len(SCENERY_DEFINITIONS))), "root": "outputs"},
+    "F1": {"filter": True, "long": False, "scenarios": BASE_SCENARIOS, "root": "outputs/F1"},
+    "F2": {"filter": True, "long": True, "scenarios": BASE_SCENARIOS, "root": "outputs/F2"},
 }
 
 

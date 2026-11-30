@@ -91,6 +91,40 @@ def test_simplify_with_filter_removes_short_events_per_activity(mapping_df):
     assert "assignment_sub" not in stats["minimum"] and "assignment_try" not in stats["minimum"]
 
 
+def test_long_suffix_marks_events_above_the_percentile(mapping_df):
+    logs = pd.concat([_course_log(), pd.DataFrame(
+        [(5, 1, 1102, "mod_quiz", "viewed", "course_module", 999)],
+        columns=["id", "userid", "t", "component", "action", "target", "assignment_id"]).set_index("id")])
+    stats = {}
+    [user] = simplify(logs.sort_values("t"), mapping_df, SCENERY_DEFINITIONS[0], assignment_id=999,
+                      initial_date=1000, final_date=9000, filter_percentile=10, filter_stats=stats,
+                      long_percentile=90)
+    # Viewing durations are 2 s and 28 s: the 2 s one is filtered and the 28 s one is above the P90 (25.4 s).
+    # The attempt and the submission are the only ones of their action, so none is above its own P90.
+    assert [e["event"] for e in user["events"][0]] == ["assignment_vis:long", "assignment_try", "assignment_sub"]
+    assert stats["long_threshold"]["assignment_vis"] == pytest.approx(25.4)
+    assert stats["long"] == Counter(assignment_vis=1)
+    assert all("_long" not in e for e in user["events"][0])
+
+
+def test_long_events_are_different_events_for_the_rules():
+    events = _ev("assignment_vis:long", "assignment_try", "assignment_try:long", "assignment_sub")
+    coalescing_hidden(events, multilevel=False)
+    # vis:long is not an implied step; try:long is not a plain try either.
+    assert [e["event"] for e in events] == ["assignment_vis:long", "assignment_try", "assignment_try:long",
+                                            "assignment_sub"]
+
+    events = _ev("x", "x:long", "x:long", "x:long", "x", "y")
+    spell(events)
+    assert [e["event"] for e in events] == ["x", "x:long_SOME", "x", "y"]
+
+
+def test_coalescing_repeating_keeps_the_last_long_submission():
+    events = _ev("assignment_sub:long", "assignment_sub:long")
+    coalescing_repeating(events)
+    assert [(e["event"], e["time"]) for e in events] == [("assignment_sub:long", 2)]
+
+
 @pytest.mark.parametrize("exempt, times", [
     (None, [1102, 1130, 1730, 1735]),
     ((), [1102, 1130, 1730]),

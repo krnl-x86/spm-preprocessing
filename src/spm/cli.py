@@ -10,12 +10,15 @@ def _add_common(parser):
     parser.add_argument("-act", "--activity", type=int, required=True, help="Activity number")
     parser.add_argument("--variant", choices=sorted(VARIANTS), default="F0",
                         help="F0: current pipeline, 24 scenarios in outputs/; "
-                             "F1: transit-event filter, 12 base scenarios in outputs/F1/ (default: F0)")
+                             "F1: transit-event filter, 12 base scenarios in outputs/F1/; "
+                             "F2: F1 plus the :long suffix, in outputs/F2/ (default: F0)")
 
 
 def _add_duration(parser):
     parser.add_argument("--filter-percentile", type=float, default=pipeline.DEFAULT_FILTER_PERCENTILE,
-                        help="F1: drop events below this percentile of their action (default: 10)")
+                        help="F1/F2: drop events below this percentile of their action (default: 10)")
+    parser.add_argument("--long-percentile", type=float, default=pipeline.DEFAULT_LONG_PERCENTILE,
+                        help="F2: add :long to events above this percentile of their action (default: 90)")
     parser.add_argument("--outlier-k", type=float, default=1.5, help="Outlier fence Q3 + k*IQR (default: 1.5)")
     parser.add_argument("--outlier-scale", choices=["log", "linear"], default="log",
                         help="Scale of the outlier fence (default: log)")
@@ -30,6 +33,10 @@ def _duration_options(args):
 
 def _filter_percentile(args):
     return args.filter_percentile if VARIANTS[args.variant]["filter"] else None
+
+
+def _long_percentile(args):
+    return args.long_percentile if VARIANTS[args.variant]["long"] else None
 
 
 def build_parser():
@@ -93,14 +100,15 @@ def main(argv=None):
             args.course, args.activity, args.assignment_id,
             minsup=args.minsup, total_sequences=args.total_sequences, use_split=args.use_split,
             variant=args.variant, filter_percentile=args.filter_percentile,
-            duration_options=_duration_options(args),
+            long_percentile=args.long_percentile, duration_options=_duration_options(args),
         )
     elif args.command == "simplify":
         pipeline.run_simplification(
             args.course, args.activity, args.assignment_id,
             logs=args.logs, grades=args.grades, quiz=args.quiz, mapping=args.mapping,
             out_dir=args.out_dir or dirs["sceneries"], split_grade=args.split_grade, scenarios=scenarios,
-            filter_percentile=_filter_percentile(args), duration_options=_duration_options(args),
+            filter_percentile=_filter_percentile(args), long_percentile=_long_percentile(args),
+            duration_options=_duration_options(args),
         )
     elif args.command == "mine":
         pipeline.run_mining(

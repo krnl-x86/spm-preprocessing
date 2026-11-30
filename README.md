@@ -57,7 +57,7 @@ Useful options (see `spm <command> --help` for all of them):
 | `-ms`, `--minsup`          | `0.08`                     | Minimum support, as a fraction of sequences     |
 | `-ts`, `--total-sequences` | from course/activity       | Number of sequences counted as 100% support     |
 | `--use-split`              | off                        | Also split students into high/low grade groups  |
-| `--variant`                | `F0`                       | `F0` or `F1` (see [Event durations](#event-durations)) |
+| `--variant`                | `F0`                       | `F0`, `F1` or `F2` (see [Event durations](#event-durations)) |
 
 The assignment IDs and sequence totals of courses 2060 and 2065 are stored in
 `src/spm/pipeline.py` (`ASSIGNMENT_IDS` and `TOTAL_SEQUENCES`). For any other
@@ -163,6 +163,7 @@ The pipeline runs in one of two variants:
 |---------|-----------|--------|-------------|
 | `F0` | all 24 | none (the current pipeline) | `outputs/` |
 | `F1` | 0, 3, 4, 7, 8, 9, 10, 11, 18, 19, 22, 23 | removes events shorter than the P10 of their action in the activity | `outputs/F1/` |
+| `F2` | same as F1 | the F1 filter, plus `:long` on events longer than the P90 of their action in the activity | `outputs/F2/` |
 
 ```bash
 spm pipeline --course 2060 --activity 2 --variant F1
@@ -170,10 +171,12 @@ spm pipeline --course 2060 --activity 2 --variant F1
 
 The F1 filter runs after temporal folding and before the other techniques, and never
 removes quiz attempts, submissions, forum posts or chat messages. Time spans are computed from the
-unfiltered sessions. `--filter-percentile`, `--outlier-k`, `--outlier-scale` and
-`--min-user-occurrences` change the defaults; each run saves its settings in
-`sceneries/{course}/{activity}/run_params.json`, and F1 also writes `filter_stats.csv`
-there with the minimum and removed events per action.
+unfiltered sessions. In F2 the `:long` suffix is added after the filter and before the other
+techniques, which treat `forum_vis:long` and `forum_vis` as different events (so Spell does not join
+them and CHCE does not remove a long view). `--filter-percentile`, `--long-percentile`, `--outlier-k`,
+`--outlier-scale` and `--min-user-occurrences` change the defaults; each run saves its settings in
+`sceneries/{course}/{activity}/run_params.json`, and F1 and F2 also write `filter_stats.csv`
+there with the minimum and removed events per action (and, in F2, the `:long` threshold and count).
 
 ## Project layout
 

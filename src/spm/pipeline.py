@@ -14,6 +14,7 @@ from .sceneries import SCENERY_DEFINITIONS, SCENERIES_NAMES, VARIANTS, variant_s
 from .simplification import get_dates, simplify
 
 DEFAULT_FILTER_PERCENTILE = 10
+DEFAULT_LONG_PERCENTILE = 90
 
 # Per course, indexed by activity number - 1.
 ASSIGNMENT_IDS = {
@@ -73,11 +74,12 @@ def _scenery_path(sceneries_dir, course, activity, scenery, use_split):
 
 def run_simplification(course, activity, assignment_id=None, *, logs=None, grades=None,
                        quiz=None, mapping=None, out_dir="outputs/sceneries", split_grade=False,
-                       scenarios=None, filter_percentile=None, duration_options=None):
+                       scenarios=None, filter_percentile=None, long_percentile=None, duration_options=None):
     """Write one JSON of simplified sequences per scenario to ``out_dir/{course}/{activity}``.
 
     ``scenarios`` defaults to all 24 definitions; ``duration_options`` go to ``estimate_durations``.
-    With ``filter_percentile`` the F1 filter is applied and ``filter_stats.csv`` is written there too.
+    With ``filter_percentile`` the F1 filter is applied and ``filter_stats.csv`` is written there too;
+    ``long_percentile`` adds the F2 :long suffix and its threshold and counts to that file.
     The settings used are saved in ``run_params.json``.
     """
     scenarios = SCENERY_DEFINITIONS if scenarios is None else scenarios
@@ -109,7 +111,7 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
 
     with open(f"{scenery_dir}/run_params.json", "w") as file:
         json.dump({"scenarios": _names(scenarios), "filter_percentile": filter_percentile,
-                   "duration_options": duration_options}, file, indent=2)
+                   "long_percentile": long_percentile, "duration_options": duration_options}, file, indent=2)
 
     filter_rows = []
     for scenery in scenarios:
@@ -119,7 +121,7 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
             logs_df, mapping_df, scenery,
             assignment_id=assignment_id, initial_date=initial_date, final_date=final_date,
             grades_df=grades_df, split_grade=split_grade,
-            filter_percentile=filter_percentile, filter_stats=stats,
+            filter_percentile=filter_percentile, filter_stats=stats, long_percentile=long_percentile,
         )
 
         if split_grade:
@@ -135,27 +137,29 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
             with open(out, "w+") as file:
                 json.dump(result, file, indent=2, default=lambda o: str(o))
         print(f"  {scenery['path']}: {(time.time() - start):.2f}s -> {out}")
-        if filter_percentile is not None:
+        if stats:
             filter_rows.extend(_filter_rows(scenery["path"], stats))
 
-    if filter_percentile is not None:
+    if filter_rows:
         pd.DataFrame(filter_rows).to_csv(f"{scenery_dir}/filter_stats.csv", sep=";", index=False)
         print(f"\n  filter stats -> {scenery_dir}/filter_stats.csv")
 
 
 def _filter_rows(scenery, stats):
-    """One row per action: the F1 minimum (empty when exempt) and how many events it removed."""
-    return [
-        {
-            "scenery": scenery,
-            "action": action,
-            "minimum_s": stats["minimum"].get(action),
-            "events": stats["events"][action],
-            "removed": stats["removed"][action],
-            "emptied_users": stats["emptied_users"],
-        }
-        for action in sorted(stats["minimum"].keys() | stats["events"].keys())
-    ]
+    """One row per action: the F1 minimum (empty when exempt), how many events it removed and, with
+    the :long suffix, its threshold and how many kept events got it."""
+    minimum, events = stats.get("minimum", {}), stats.get("events", {})
+    actions = minimum.keys() | events.keys() | stats.get("long_threshold", {}).keys()
+    rows = []
+    for action in sorted(actions):
+        row = {"scenery": scenery, "action": action}
+        if "minimum" in stats:
+            row.update(minimum_s=minimum.get(action), events=events.get(action, 0),
+                       removed=stats["removed"][action], emptied_users=stats["emptied_users"])
+        if "long_threshold" in stats:
+            row.update(long_threshold_s=stats["long_threshold"].get(action), long=stats["long"][action])
+        rows.append(row)
+    return rows
 
 
 def run_mining(course, activity, *, minsup=0.08, use_split=False, scenarios=None,
@@ -248,7 +252,7 @@ def run_metrics(course, activity, *, minsup=0.08, total_sequences=None, use_spli
 
 def run_pipeline(course, activity, assignment_id=None, *, minsup=0.08, total_sequences=None,
                  use_split=False, variant="F0", filter_percentile=DEFAULT_FILTER_PERCENTILE,
-                 duration_options=None):
+                 long_percentile=DEFAULT_LONG_PERCENTILE, duration_options=None):
     """Run simplification, mining and metrics of one variant for one course/activity."""
     assignment_id = resolve_assignment_id(course, activity, assignment_id)
     total_sequences = resolve_total_sequences(course, activity, total_sequences)
@@ -256,7 +260,8 @@ def run_pipeline(course, activity, assignment_id=None, *, minsup=0.08, total_seq
     scenarios = variant_scenarios(variant)
     run_simplification(course, activity, assignment_id, split_grade=use_split, out_dir=dirs["sceneries"],
                        scenarios=scenarios, duration_options=duration_options,
-                       filter_percentile=filter_percentile if VARIANTS[variant]["filter"] else None)
+                       filter_percentile=filter_percentile if VARIANTS[variant]["filter"] else None,
+                       long_percentile=long_percentile if VARIANTS[variant]["long"] else None)
     run_mining(course, activity, minsup=minsup, use_split=use_split, scenarios=scenarios,
                sceneries_dir=dirs["sceneries"], out_dir=dirs["mining"])
     run_metrics(course, activity, minsup=minsup, total_sequences=total_sequences, use_split=use_split,
