@@ -1,7 +1,7 @@
 import pytest
 
 from spm.cli import build_parser
-from spm.pipeline import _expand_sceneries, _variant_long, resolve_assignment_id, resolve_total_sequences, variant_dirs
+from spm.pipeline import _expand_sceneries, _variant_filter, _variant_long, resolve_assignment_id, resolve_total_sequences, variant_dirs
 from spm.sceneries import BASE_SCENARIOS, SCENERIES_NAMES, variant_scenarios
 
 
@@ -19,7 +19,7 @@ def test_parser_pipeline_defaults():
 def test_parser_duration_defaults():
     args = build_parser().parse_args(["pipeline", "-co", "2060", "-act", "2"])
     assert args.variant == "F0"
-    assert args.filter_percentile == 10
+    assert args.filter_percentile is None
     assert args.long_percentile is None
     assert (args.outlier_k, args.outlier_scale, args.min_user_occurrences) == (1.5, "log", 5)
 
@@ -42,6 +42,16 @@ def test_variants():
     assert variant_dirs("F2")["results"] == "outputs/F2/results"
     assert variant_scenarios("F2-P75") == variant_scenarios("F1")
     assert variant_dirs("F2-P75")["results"] == "outputs/F2_P75/results"
+
+
+def test_variant_filter_percentile():
+    assert _variant_filter("F0") is None and _variant_filter("F0", 5) is None
+    assert [_variant_filter(v) for v in ("F1", "F1-P5", "F1-P15", "F2", "F2-P75")] == [10, 5, 15, 10, 10]
+    assert _variant_filter("F1", 20) == 20
+    assert variant_scenarios("F1-P5") == variant_scenarios("F1-P15") == variant_scenarios("F1")
+    assert variant_dirs("F1-P5")["results"] == "outputs/F1_P5/results"
+    assert variant_dirs("F1-P15")["results"] == "outputs/F1_P15/results"
+    assert (_variant_long("F1-P5"), _variant_long("F1-P15")) == (None, None)
 
 
 def test_variant_long_percentile():

@@ -42,10 +42,12 @@ BASE_SCENARIOS = [0, 3, 4, 7, 8, 9, 10, 11, 18, 19, 22, 23]
 # F2 adds the :long suffix (P90) on top of F1; F2-P75 is the same with the P75, as a sensitivity check.
 # ``long`` is the default long percentile of the variant (None: no suffix).
 VARIANTS = {
-    "F0": {"filter": False, "long": None, "scenarios": list(range(len(SCENERY_DEFINITIONS))), "root": "outputs"},
-    "F1": {"filter": True, "long": None, "scenarios": BASE_SCENARIOS, "root": "outputs/F1"},
-    "F2": {"filter": True, "long": 90, "scenarios": BASE_SCENARIOS, "root": "outputs/F2"},
-    "F2-P75": {"filter": True, "long": 75, "scenarios": BASE_SCENARIOS, "root": "outputs/F2_P75"},
+    "F0": {"filter": None, "long": None, "scenarios": list(range(len(SCENERY_DEFINITIONS))), "root": "outputs"},
+    "F1": {"filter": 10, "long": None, "scenarios": BASE_SCENARIOS, "root": "outputs/F1"},
+    "F1-P5": {"filter": 5, "long": None, "scenarios": BASE_SCENARIOS, "root": "outputs/F1_P5"},
+    "F1-P15": {"filter": 15, "long": None, "scenarios": BASE_SCENARIOS, "root": "outputs/F1_P15"},
+    "F2": {"filter": 10, "long": 90, "scenarios": BASE_SCENARIOS, "root": "outputs/F2"},
+    "F2-P75": {"filter": 10, "long": 75, "scenarios": BASE_SCENARIOS, "root": "outputs/F2_P75"},
 }
 
 

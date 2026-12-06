@@ -13,7 +13,7 @@ from .mining import mine
 from .sceneries import SCENERY_DEFINITIONS, SCENERIES_NAMES, VARIANTS, variant_scenarios
 from .simplification import get_dates, simplify
 
-DEFAULT_FILTER_PERCENTILE = 10
+DEFAULT_FILTER_PERCENTILE = VARIANTS["F1"]["filter"]
 DEFAULT_LONG_PERCENTILE = VARIANTS["F2"]["long"]
 
 # Per course, indexed by activity number - 1.
@@ -145,6 +145,13 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
         print(f"\n  filter stats -> {scenery_dir}/filter_stats.csv")
 
 
+def _variant_filter(variant, filter_percentile=None):
+    """The filter percentile a variant runs with: the override if given, else its own; None without filter."""
+    if VARIANTS[variant]["filter"] is None:
+        return None
+    return VARIANTS[variant]["filter"] if filter_percentile is None else filter_percentile
+
+
 def _variant_long(variant, long_percentile=None):
     """The long percentile a variant runs with: the override if given, else its own; None without :long."""
     if VARIANTS[variant]["long"] is None:
@@ -258,11 +265,13 @@ def run_metrics(course, activity, *, minsup=0.08, total_sequences=None, use_spli
 
 
 def run_pipeline(course, activity, assignment_id=None, *, minsup=0.08, total_sequences=None,
-                 use_split=False, variant="F0", filter_percentile=DEFAULT_FILTER_PERCENTILE,
+                 use_split=False, variant="F0", filter_percentile=None,
                  long_percentile=None, duration_options=None):
     """Run simplification, mining and metrics of one variant for one course/activity.
 
-    ``long_percentile`` overrides the variant's own (90 in F2, 75 in F2-P75); it is ignored by F0 and F1.
+    ``filter_percentile`` overrides the variant's own (10 in F1 and F2, 5 in F1-P5, 15 in F1-P15) and is
+    ignored by F0; ``long_percentile`` overrides the variant's own (90 in F2, 75 in F2-P75) and is ignored
+    without the suffix.
     """
     assignment_id = resolve_assignment_id(course, activity, assignment_id)
     total_sequences = resolve_total_sequences(course, activity, total_sequences)
@@ -270,7 +279,7 @@ def run_pipeline(course, activity, assignment_id=None, *, minsup=0.08, total_seq
     scenarios = variant_scenarios(variant)
     run_simplification(course, activity, assignment_id, split_grade=use_split, out_dir=dirs["sceneries"],
                        scenarios=scenarios, duration_options=duration_options,
-                       filter_percentile=filter_percentile if VARIANTS[variant]["filter"] else None,
+                       filter_percentile=_variant_filter(variant, filter_percentile),
                        long_percentile=_variant_long(variant, long_percentile))
     run_mining(course, activity, minsup=minsup, use_split=use_split, scenarios=scenarios,
                sceneries_dir=dirs["sceneries"], out_dir=dirs["mining"])

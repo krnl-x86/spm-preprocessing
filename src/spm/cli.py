@@ -10,14 +10,16 @@ def _add_common(parser):
     parser.add_argument("-act", "--activity", type=int, required=True, help="Activity number")
     parser.add_argument("--variant", choices=sorted(VARIANTS), default="F0",
                         help="F0: current pipeline, 24 scenarios in outputs/; "
-                             "F1: transit-event filter, 12 base scenarios in outputs/F1/; "
+                             "F1: transit-event filter at P10, 12 base scenarios in outputs/F1/; "
+                             "F1-P5/F1-P15: the filter at P5/P15, in outputs/F1_P5/ and outputs/F1_P15/; "
                              "F2: F1 plus the :long suffix at P90, in outputs/F2/; "
                              "F2-P75: the same at P75, in outputs/F2_P75/ (default: F0)")
 
 
 def _add_duration(parser):
-    parser.add_argument("--filter-percentile", type=float, default=pipeline.DEFAULT_FILTER_PERCENTILE,
-                        help="F1/F2: drop events below this percentile of their action (default: 10)")
+    parser.add_argument("--filter-percentile", type=float, default=None,
+                        help="F1/F2: drop events below this percentile of their action "
+                             "(default: the variant's, 10 in F1 and F2, 5 in F1-P5, 15 in F1-P15)")
     parser.add_argument("--long-percentile", type=float, default=None,
                         help="F2/F2-P75: add :long to events above this percentile of their action "
                              "(default: the variant's, 90 in F2 and 75 in F2-P75)")
@@ -34,7 +36,7 @@ def _duration_options(args):
 
 
 def _filter_percentile(args):
-    return args.filter_percentile if VARIANTS[args.variant]["filter"] else None
+    return pipeline._variant_filter(args.variant, args.filter_percentile)
 
 
 def _long_percentile(args):

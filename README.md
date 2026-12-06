@@ -163,6 +163,7 @@ The pipeline runs in one of two variants:
 |---------|-----------|--------|-------------|
 | `F0` | all 24 | none (the current pipeline) | `outputs/` |
 | `F1` | 0, 3, 4, 7, 8, 9, 10, 11, 18, 19, 22, 23 | removes events shorter than the P10 of their action in the activity | `outputs/F1/` |
+| `F1-P5`, `F1-P15` | same as F1 | the F1 filter at the P5 or P15 (sensitivity check) | `outputs/F1_P5/`, `outputs/F1_P15/` |
 | `F2` | same as F1 | the F1 filter, plus `:long` on events longer than the P90 of their action in the activity | `outputs/F2/` |
 | `F2-P75` | same as F1 | as F2, with the P75 (sensitivity check) | `outputs/F2_P75/` |
 
