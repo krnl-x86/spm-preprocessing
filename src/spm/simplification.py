@@ -184,11 +184,14 @@ def partitioning(params, grade_df=None):
     final_date = params["final_date"]
     assignment_id = params["assignment_id"]
     grades = None
-    activity_logs = (
-        all_logs_data.sort_values("t")
-        .query(f"t >= {init_date} & t <= {final_date}")
-        .query(f"assignment_id == {assignment_id} | component != 'core' & component != 'mod_page'")
-    )
+    activity_logs = all_logs_data.sort_values("t").query(f"t >= {init_date} & t <= {final_date}")
+    # Quiz events only from this activity's quiz (other quizzes open in the same window are left out);
+    # course page views (core, mod_page) are left out.
+    component = activity_logs["component"]
+    activity_logs = activity_logs[
+        ~component.isin(["core", "mod_page"])
+        & ((component != "mod_quiz") | (activity_logs["assignment_id"] == assignment_id))
+    ]
 
     first_access = all_logs_data.sort_values("t").drop_duplicates(subset=["userid"])
     first_access = first_access.sort_values("userid")

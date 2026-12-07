@@ -1,8 +1,11 @@
 """Testes das transformações puras de simplificação."""
+import pandas as pd
+
 from spm.simplification import (
     coalescing_hidden,
     coalescing_repeating,
     get_dates,
+    partitioning,
     spell,
     split_by_grade,
     temporal_folding,
@@ -62,6 +65,21 @@ def test_temporal_folding_splits_on_large_gap():
 def test_temporal_folding_single_session_when_close():
     events = [{"event": "a", "time": 0}, {"event": "b", "time": 10}]
     assert len(temporal_folding(events, session_gap=3600)) == 1
+
+
+def test_partitioning_keeps_only_the_activity_quiz():
+    rows = [
+        (1, 1, 1100, "mod_quiz", 999),     # this activity's quiz
+        (2, 1, 1200, "mod_quiz", 998),     # another quiz open in the same window
+        (3, 1, 1300, "mod_forum", 0),
+        (4, 1, 1400, "core", 999),         # course page view
+        (5, 1, 1500, "mod_page", 0),
+        (6, 1, 9500, "mod_quiz", 999),     # outside the window
+    ]
+    logs = pd.DataFrame(rows, columns=["id", "userid", "t", "component", "assignment_id"]).set_index("id")
+    params = {"data": logs, "initial_date": 1000, "final_date": 9000, "assignment_id": 999}
+    _, activity_logs, _ = partitioning(params)
+    assert activity_logs.index.tolist() == [1, 3]
 
 
 def test_get_dates_reads_open_close(quiz_df):
