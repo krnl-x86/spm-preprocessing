@@ -147,6 +147,11 @@ Each scenario switches a set of simplification techniques on or off:
 | `coalescing_hidden`    | Removes steps implied by the next one (`vis` before `try`/`sub`, `try` before `sub`) |
 | `tf` (temporal folding)| Splits a student's sequence into sessions at gaps longer than 1 hour |
 
+Each activity's sequences hold, for every student who submitted its quiz within the activity's
+time window, the events of that window up to the submission: quiz events of that quiz only (other
+quizzes open at the same time are left out), plus forum, resource and chat events. Course page views
+(`core`, `mod_page`) are left out.
+
 Scenario `0-zero` applies no technique and is the baseline. The full list is in
 `src/spm/sceneries.py`.
 

@@ -24,8 +24,8 @@ ASSIGNMENT_IDS = {
 
 # Number of input sequences (baseline scenario) per activity; used as 100% support.
 TOTAL_SEQUENCES = {
-    2060: [2085, 2188, 2100, 2025],
-    2065: [1776, 1864, 1732],
+    2060: [2057, 1990, 1919, 1851],
+    2065: [1765, 1629, 1535],
 }
 
 

@@ -37,6 +37,15 @@ def _simplify(logs, mapping_df):
                     final_date=9000)
 
 
+def test_simplify_keeps_only_the_activity_quiz(mapping_df):
+    logs = _course_log()
+    other = pd.DataFrame([(5, 1, 1200, "mod_quiz", "submitted", "attempt", 998),
+                          (6, 1, 1300, "core", "viewed", "course", 999)],
+                         columns=["id", "userid", "t", "component", "action", "target", "assignment_id"]).set_index("id")
+    [user] = _simplify(pd.concat([logs, other]).sort_values("t"), mapping_df)
+    assert [e["event"] for e in user["events"][0]] == ["assignment_vis", "assignment_try", "assignment_sub"]
+
+
 def test_simplify_adds_event_durations(mapping_df):
     [user] = _simplify(_course_log(), mapping_df)
     assert user["events"] == [[

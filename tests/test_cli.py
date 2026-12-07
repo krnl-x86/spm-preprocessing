@@ -83,11 +83,11 @@ def test_resolve_assignment_id_explicit_override():
 
 
 def test_resolve_total_sequences_from_map():
-    assert resolve_total_sequences(2060, 1) == 2085
-    assert resolve_total_sequences(2060, 2) == 2188
-    assert resolve_total_sequences(2060, 4) == 2025
-    assert resolve_total_sequences(2065, 1) == 1776
-    assert resolve_total_sequences(2065, 3) == 1732
+    assert resolve_total_sequences(2060, 1) == 2057
+    assert resolve_total_sequences(2060, 2) == 1990
+    assert resolve_total_sequences(2060, 4) == 1851
+    assert resolve_total_sequences(2065, 1) == 1765
+    assert resolve_total_sequences(2065, 3) == 1535
 
 
 def test_resolve_total_sequences_explicit_override():

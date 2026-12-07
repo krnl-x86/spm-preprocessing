@@ -1,7 +1,7 @@
 """Paper figure: pattern counts per scenario and metric boxplots, for each pair in PAIRS.
 
-Writes one stacked PNG with panels (a)-(d), plus separate bar and boxplot PNGs for
-every course/activity in outputs/results (used in the supplementary material).
+Writes one stacked PNG with panels (a)-(d), plus, for every course/activity in outputs/results,
+separate bar and boxplot PNGs and one combined PNG (appendix and supplementary material).
 """
 
 import os
@@ -177,19 +177,16 @@ def save_individual(course, activity, number_to_name):
     print(f"Saved: {bars_file} and {box_file}")
 
 
-def main():
-    plt.rcParams["font.size"] = 10
-
-    number_to_name = {int(n.split("-")[0]): n for n in sceneries_names}
-
-    total_height = len(PAIRS) * (BARS_HEIGHT + BOX_HEIGHT)
+def combined_figure(pairs, out_file, number_to_name):
+    """Stack, for each (course, activity) in ``pairs``, the bar panel and the metric boxplots."""
+    total_height = len(pairs) * (BARS_HEIGHT + BOX_HEIGHT)
     fig = plt.figure(figsize=(FIG_WIDTH, total_height), layout="constrained")
     subfigs = fig.subfigures(
-        2 * len(PAIRS), 1, height_ratios=[BARS_HEIGHT, BOX_HEIGHT] * len(PAIRS)
+        2 * len(pairs), 1, height_ratios=[BARS_HEIGHT, BOX_HEIGHT] * len(pairs)
     )
 
     tags = iter("abcdefgh")
-    for i, (course, activity) in enumerate(PAIRS):
+    for i, (course, activity) in enumerate(pairs):
         df, sceneries, counts = load_activity(course, activity, number_to_name)
 
         # Panel tag at the top left; constrained layout keeps it clear of the axes.
@@ -203,16 +200,26 @@ def main():
         sf_box.suptitle(f"({next(tags)})", x=0.005, ha="left",
                         fontsize=TAG_FONTSIZE, fontweight="bold")
 
-    out_dir = "outputs/figures/boxplots"
-    os.makedirs(out_dir, exist_ok=True)
-    parts = "_".join(f"{c}a{a}" for c, a in PAIRS)
-    out_file = os.path.join(out_dir, f"patterns_boxplots_{parts}.png")
+    os.makedirs(os.path.dirname(out_file), exist_ok=True)
     fig.savefig(out_file, dpi=300, bbox_inches="tight")
     plt.close(fig)
     print(f"Combined figure saved to: {out_file}")
 
+
+def main():
+    plt.rcParams["font.size"] = 10
+
+    number_to_name = {int(n.split("-")[0]): n for n in sceneries_names}
+
+    parts = "_".join(f"{c}a{a}" for c, a in PAIRS)
+    combined_figure(PAIRS, f"outputs/figures/boxplots/patterns_boxplots_{parts}.png", number_to_name)
+
     for course, activity in find_activities():
         save_individual(course, activity, number_to_name)
+        # One combined figure per assignment (appendix of the paper).
+        combined_figure([(course, activity)],
+                        f"outputs/figures/boxplots/{course}/{activity}/patterns_boxplots_{course}a{activity}.png",
+                        number_to_name)
 
 
 if __name__ == "__main__":
