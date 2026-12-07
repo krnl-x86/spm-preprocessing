@@ -9,9 +9,12 @@ The core idea: each student produces a sequence of events within an activity
 and simplifies these sequences in 24 different ways, mines the frequent patterns
 (PrefixSpan), and computes metrics that allow comparing the scenarios.
 
-Two courses were studied in the master's research (**2060** and **2065**), but the
+Two courses were studied in the accompanying paper (**2060** and **2065**), but the
 code is generic — it works for any course/activity as long as the input CSVs
 follow the format described in [Database](#database).
+
+The paper's supplementary material (mined patterns, metrics, hypothesis tests and
+figures for the seven assignments) is in [`supplementary/`](supplementary/README.md).
 
 The project is an installable **library** (`spm`), usable in two ways:
 

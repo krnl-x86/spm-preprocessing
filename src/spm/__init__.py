@@ -29,7 +29,7 @@ from .sceneries import SCENERY_DEFINITIONS, SCENERIES_NAMES
 from .simplification import simplify
 
 try:
-    __version__ = version("spm-torres")
+    __version__ = version("spm-preprocessing")
 except PackageNotFoundError:
     __version__ = "0.0.0+unknown"
 
