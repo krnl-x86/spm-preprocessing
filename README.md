@@ -215,6 +215,8 @@ and `outputs/F2_P75/`) and are not part of the library.
 | `merge_results.py`                       | Merges the results of every variant and course/activity into `outputs/results/merged/`, with `variant`, `course` and `activity` columns |
 | `stats/variant_tests.py`                 | Compares the variants on the base scenarios (paired Wilcoxon over activity x scenario) into `outputs/stats/variants/`. Needs `stats`. |
 | `stats/grade_association.py`             | Tests each pattern's association with the grade (Mann–Whitney, BH, students with grade > 0) and compares the variants. Needs `stats`. |
+| `stats/minsup_sensitivity.py`            | Number of F0 patterns with other minimum supports, into `outputs/stats/sensitivity/`. Needs `stats`. |
+| `stats/session_gap_sensitivity.py`       | Number of Temporal Folding sessions with other session gaps, into `outputs/stats/sensitivity/` |
 | `viz/variant_comparison.py`              | Figures of the variant comparison into `outputs/figures/variants/`. Needs `viz`. |
 | `viz/combined_patterns_boxplots.py`      | Pattern bar charts and boxplots used in the paper. Needs `viz`. |
 | `aggregate_supplementary.py`             | Collects CSVs, figures and stats into `outputs/supplementary/` |
