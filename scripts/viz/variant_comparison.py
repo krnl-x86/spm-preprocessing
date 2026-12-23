@@ -3,6 +3,7 @@
 Run after stats/variant_tests.py and stats/grade_association.py --summary. Writes to
 outputs/figures/variants/:
     patterns_vs_f0.png      mean number of patterns per scenario, as a share of F0
+    filter_vs_f0.png        the same for the F1 filter at the P5, P10 and P15, scenarios without and with Spell
     jaccard_by_scenario.png mean Jaccard distance per scenario (avg_jaccard_distance, as in the Method)
     long_marks.png          share of events marked :long per action, P90 and P75
     grade_significance.png  share of grade-significant patterns per variant, with and without :long
@@ -27,14 +28,17 @@ ALL_STUDENTS_DIR = "outputs/stats/variants_all_students"
 OUT_DIR = "outputs/figures/variants"
 COLORS = {"F0": "#9aa1a9", "F1": "#2a78d6", "F2": "#eb6834", "F2-P75": "#1baf7a"}
 LABELS = {"F0": "F0", "F1": "F1", "F2": "F2 (P90)", "F2-P75": "F2 (P75)"}
+FILTER_COLORS = {"F1-P5": "#86b6ec", "F1": COLORS["F1"], "F1-P15": "#0f3a70"}
+FILTER_LABELS = {"F1-P5": "F1-P5", "F1": "F1 (P10)", "F1-P15": "F1-P15"}
+SPELL_SCENARIOS = [8, 9, 10, 11, 22, 23]
 
 
-def grouped_bars(ax, categories, series, values, width=0.8):
+def grouped_bars(ax, categories, series, values, width=0.8, colors=COLORS, labels=LABELS):
     step = width / len(series)
     x = np.arange(len(categories))
     for i, name in enumerate(series):
         ax.bar(x - width / 2 + step * (i + 0.5), [values[name][c] for c in categories], step * 0.92,
-               color=COLORS[name], label=LABELS[name])
+               color=colors[name], label=labels[name])
     ax.set_xticks(x, [str(c) for c in categories])
     ax.spines[["top", "right"]].set_visible(False)
     ax.grid(axis="y", color="#e5e7ea", linewidth=0.8)
@@ -47,6 +51,27 @@ def save(fig, name):
     fig.savefig(path, dpi=200)
     plt.close(fig)
     print(f"  {path}")
+
+
+def filter_figure(mean, scenarios):
+    groups = {"Without Spell": [s for s in scenarios if s not in SPELL_SCENARIOS],
+              "With Spell": [s for s in scenarios if s in SPELL_SCENARIOS]}
+    order = sum(groups.values(), [])
+    rel = {v: {s: mean.loc[(v, s), "patterns"] / mean.loc[("F0", s), "patterns"] * 100 for s in order}
+           for v in FILTER_COLORS}
+    fig, ax = plt.subplots(figsize=(10, 4))
+    grouped_bars(ax, order, list(rel), rel, colors=FILTER_COLORS, labels=FILTER_LABELS)
+    ax.axhline(100, color=COLORS["F0"], linestyle="--", linewidth=1, label="F0")
+    ax.axvline(len(groups["Without Spell"]) - 0.5, color="#c4c9cf", linewidth=1)
+    start = 0
+    for name, members in groups.items():
+        ax.text(start + (len(members) - 1) / 2, 105, name, ha="center", fontsize=11)
+        start += len(members)
+    ax.set_ylim(0, 114)
+    ax.set_xlabel("Scenario")
+    ax.set_ylabel("Patterns (% of F0)")
+    ax.legend(frameon=False, ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.0))
+    save(fig, "filter_vs_f0.png")
 
 
 def main():
@@ -70,6 +95,9 @@ def main():
     ax.set_ylabel("Patterns (% of F0)")
     ax.legend(frameon=False, ncol=4)
     save(fig, "patterns_vs_f0.png")
+
+    if set(FILTER_COLORS) <= set(metrics.variant):
+        filter_figure(mean, scenarios)
 
     fig, ax = plt.subplots(figsize=(6, 5.5))
     for i, s in enumerate(scenarios):
