@@ -1,8 +1,9 @@
 """Collect the paper's supplementary material into outputs/supplementary/.
 
 Run after merge_results.py, viz/combined_patterns_boxplots.py, stats/scenario_hypothesis_tests.py and,
-for the variant comparison, stats/variant_tests.py, stats/grade_association.py --summary and
-viz/variant_comparison.py. Missing inputs are reported, not fatal.
+for the variant comparison, stats/variant_tests.py, stats/scenario_groups.py,
+stats/grade_association.py --summary (with and without --all-students) and viz/variant_comparison.py.
+Missing inputs are reported, not fatal.
 """
 
 import os
@@ -14,13 +15,16 @@ MERGED_DIR = os.path.join(RESULTS_DIR, "merged")
 FIGURES_DIR = "outputs/figures/boxplots"
 STATS_DIR = "outputs/stats"
 VARIANT_STATS_DIR = os.path.join(STATS_DIR, "variants")
+ALL_STUDENTS_STATS_DIR = os.path.join(STATS_DIR, "variants_all_students")
 VARIANT_FIGURES_DIR = "outputs/figures/variants"
 NOTEBOOK_HTML = "notebooks/scenario_hypothesis_tests.html"
 OUT_DIR = "outputs/supplementary"
 
 MERGED_FILES = ["general_info.csv", "top_k.csv", "total.csv"]
 VARIANT_FILES = ["variant_metrics.csv", "variant_tests.csv", "long_marks.csv", "grade_summary.csv",
-                 "grade_tests.csv", "grade_by_long.csv"]
+                 "grade_tests.csv", "grade_by_long.csv", "scenario_group_medians.csv",
+                 "scenario_group_tests.csv", "scenario_medians.csv"]
+ALL_STUDENTS_FILES = ["grade_summary.csv", "grade_tests.csv", "grade_by_long.csv"]
 VARIANT_FIGURES = ["patterns_vs_f0.png", "jaccard_by_scenario.png", "long_marks.png", "grade_significance.png"]
 
 
@@ -83,6 +87,9 @@ def main():
     for filename in VARIANT_FILES:
         copy(os.path.join(VARIANT_STATS_DIR, filename),
              os.path.join(OUT_DIR, "variants", filename), missing)
+    for filename in ALL_STUDENTS_FILES:
+        copy(os.path.join(ALL_STUDENTS_STATS_DIR, filename),
+             os.path.join(OUT_DIR, "variants", "all_students", filename), missing)
     for filename in VARIANT_FIGURES:
         copy(os.path.join(VARIANT_FIGURES_DIR, filename),
              os.path.join(OUT_DIR, "variants", "figures", filename), missing)

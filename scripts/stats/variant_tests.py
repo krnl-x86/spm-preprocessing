@@ -1,7 +1,10 @@
 """Compare the variants (F0, F1, F2, F2-P75) on the 12 base scenarios of every course/activity.
 
 For each variant, activity and base scenario it collects the structural metrics of general_info.csv,
-the share of patterns with :long, how many patterns of F0 and F1 are kept, and the Kendall tau of
+including the Jaccard distance as defined in the dissertation's Method (each pattern's mean distance to
+the other patterns of the same size, averaged over the patterns: avg_jaccard_distance, not the all-pairs
+jaccard_diversity), the means over the patterns of I-Support, I-Support / Support, Mean Time Span (hours)
+and Mean Grade (% of the maximum grade), the share of patterns with :long, how many patterns of F0 and F1 are kept, and the Kendall tau of
 F0's 20 most frequent patterns. Every pair of variants is then compared with a paired Wilcoxon test
 over the activity x scenario pairs, with the rank-biserial correlation as effect size.
 
@@ -27,9 +30,10 @@ from spm.pipeline import variant_dirs
 from spm.sceneries import BASE_SCENARIOS, VARIANTS
 
 OUT_DIR = "outputs/stats/variants"
-METRICS = ["patterns", "seq_len", "pat_len", "jaccard", "support_pct", "long_share", "kept_from_F0",
-           "kept_from_F1", "top20_tau_F0"]
-TESTED = ["patterns", "seq_len", "pat_len", "jaccard", "support_pct", "kept_from_F0", "top20_tau_F0"]
+METRICS = ["patterns", "seq_len", "pat_len", "jaccard", "support_pct", "isupport", "isupport_ratio",
+           "time_span_h", "grade_pct", "long_share", "kept_from_F0", "kept_from_F1", "top20_tau_F0"]
+TESTED = ["patterns", "seq_len", "pat_len", "jaccard", "support_pct", "isupport", "isupport_ratio",
+          "time_span_h", "grade_pct", "kept_from_F0", "top20_tau_F0"]
 
 
 def first_number(value):
@@ -56,13 +60,15 @@ def collect(variants):
             pats = {v: load_patterns(variant_dirs(v)["results"], course, activity, scenario) for v in variants}
             top20 = list(pats["F0"].sort_values("s_support", ascending=False).index[:20])
             for v in variants:
-                g, idx = info[v].loc[scenario], set(pats[v].index)
-                support = pats[v].s_support
+                g, idx, pt = info[v].loc[scenario], set(pats[v].index), pats[v]
+                support = pt.s_support
                 rows.append(dict(
                     variant=v, course=int(course), activity=int(activity), scenario=scenario,
                     patterns=len(idx), seq_len=first_number(g.average_sequence_length),
-                    pat_len=first_number(g.average_pattern_length), jaccard=g.jaccard_diversity,
+                    pat_len=first_number(g.average_pattern_length), jaccard=first_number(g.avg_jaccard_distance),
                     support_pct=g.s_support_percentage, time_span=g.time_span_in_days,
+                    isupport=pt.i_support.mean(), isupport_ratio=(pt.i_support / pt.s_support).mean(),
+                    time_span_h=pt.avg_time_span.mean() / 3600, grade_pct=100 * (pt.grade_avg / pt.max_grade).mean(),
                     long_share=sum(":long" in p for p in idx) / len(idx) * 100,
                     kept_from_F0=len(idx & set(pats["F0"].index)) / len(pats["F0"]) * 100,
                     kept_from_F1=len(idx & set(pats["F1"].index)) / len(pats["F1"]) * 100,

@@ -3,14 +3,19 @@
 Run after stats/variant_tests.py and stats/grade_association.py --summary. Writes to
 outputs/figures/variants/:
     patterns_vs_f0.png      mean number of patterns per scenario, as a share of F0
-    jaccard_by_scenario.png mean Jaccard diversity per scenario
+    jaccard_by_scenario.png mean Jaccard distance per scenario (avg_jaccard_distance, as in the Method)
     long_marks.png          share of events marked :long per action, P90 and P75
     grade_significance.png  share of grade-significant patterns per variant, with and without :long
 
+The grade figure reads outputs/stats/variants/ (students with grade above 0) by default, or
+outputs/stats/variants_all_students/ with --all-students (run grade_association.py with the same flag).
+
 Usage:
     python scripts/viz/variant_comparison.py
+    python scripts/viz/variant_comparison.py --all-students
 """
 
+import argparse
 import os
 
 import matplotlib.pyplot as plt
@@ -18,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 STATS_DIR = "outputs/stats/variants"
+ALL_STUDENTS_DIR = "outputs/stats/variants_all_students"
 OUT_DIR = "outputs/figures/variants"
 COLORS = {"F0": "#9aa1a9", "F1": "#2a78d6", "F2": "#eb6834", "F2-P75": "#1baf7a"}
 LABELS = {"F0": "F0", "F1": "F1", "F2": "F2 (P90)", "F2-P75": "F2 (P75)"}
@@ -44,6 +50,11 @@ def save(fig, name):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Figures comparing the variants.")
+    parser.add_argument("--all-students", action="store_true",
+                        help=f"Grade figure from {ALL_STUDENTS_DIR}/ (students with grade 0 included)")
+    args = parser.parse_args()
+    grade_dir = ALL_STUDENTS_DIR if args.all_students else STATS_DIR
     os.makedirs(OUT_DIR, exist_ok=True)
     metrics = pd.read_csv(f"{STATS_DIR}/variant_metrics.csv", sep=";")
     variants = [v for v in COLORS if v in set(metrics.variant)]
@@ -69,10 +80,10 @@ def main():
                        label=LABELS[v] if i == 0 else None)
     ax.set_yticks(range(len(scenarios)), [f"scenario {s}" for s in scenarios])
     ax.invert_yaxis()
-    ax.set_xlabel("Jaccard diversity")
+    ax.set_xlabel("Mean Jaccard Distance (%)")
     ax.spines[["top", "right"]].set_visible(False)
     ax.grid(axis="x", color="#e5e7ea", linewidth=0.8)
-    ax.legend(frameon=False, ncol=2, loc="lower right")
+    ax.legend(frameon=False, ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.0))
     save(fig, "jaccard_by_scenario.png")
 
     marks = pd.read_csv(f"{STATS_DIR}/long_marks.csv", sep=";")
@@ -86,8 +97,8 @@ def main():
     ax.legend(frameon=False)
     save(fig, "long_marks.png")
 
-    by_long_path = f"{STATS_DIR}/grade_by_long.csv"
-    summary_path = f"{STATS_DIR}/grade_summary.csv"
+    by_long_path = f"{grade_dir}/grade_by_long.csv"
+    summary_path = f"{grade_dir}/grade_summary.csv"
     if os.path.exists(by_long_path) and os.path.exists(summary_path):
         summary = pd.read_csv(summary_path, sep=";")
         by_long = pd.read_csv(by_long_path, sep=";")
@@ -110,7 +121,9 @@ def main():
         ax.set_axisbelow(True)
         save(fig, "grade_significance.png")
     else:
-        print("[warning] grade_summary.csv or grade_by_long.csv not found; run stats/grade_association.py --summary")
+        flag = " --all-students" if args.all_students else ""
+        print(f"[warning] {grade_dir}/grade_summary.csv or grade_by_long.csv not found; "
+              f"run stats/grade_association.py{flag} --summary")
 
 
 if __name__ == "__main__":

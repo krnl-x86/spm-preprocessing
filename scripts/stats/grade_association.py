@@ -3,14 +3,16 @@
 For each pattern of a base scenario it compares the normalized grades of the students whose sequence
 contains the pattern with those of the students whose sequence does not (two-sided Mann-Whitney U),
 with the rank-biserial correlation r as effect size and Benjamini-Hochberg q-values within each
-activity and scenario. By default only students with a grade above 0 are used: with every student,
-the test mostly separates those who submitted from those who did not.
+activity and scenario. Every student in the sequences submitted the assignment. By default only
+students with a grade above 0 are used; with --all-students the 2-4% of students per assignment who
+scored 0 are also included, and the results go to a separate folder, so both analyses can be kept.
 
 Usage:
     python scripts/stats/grade_association.py --variants F0 F1 F2 F2-P75   # one CSV per variant
     python scripts/stats/grade_association.py --summary                     # compare the CSVs
+    python scripts/stats/grade_association.py --all-students --variants F0 F1 F2 --summary
 
-Writes to outputs/stats/variants/:
+Writes to outputs/stats/variants/ (grade above 0) or outputs/stats/variants_all_students/ (--all-students):
     grade_association_{variant}.csv   one row per pattern, activity and scenario
     grade_summary.csv                 per variant, activity and scenario: significant share, |r|
     grade_tests.csv                   paired Wilcoxon of the summary metrics for every pair of variants
@@ -33,12 +35,17 @@ from spm.pipeline import variant_dirs
 from spm.sceneries import BASE_SCENARIOS, VARIANTS
 
 OUT_DIR = "outputs/stats/variants"
+ALL_STUDENTS_DIR = "outputs/stats/variants_all_students"
 ALPHA = 0.05
 
 
 def contains(sequence, pattern):
     it = iter(sequence)
     return all(event in it for event in pattern)
+
+
+def output_dir(all_students):
+    return ALL_STUDENTS_DIR if all_students else OUT_DIR
 
 
 def test_variant(variant, all_students=False):
@@ -72,14 +79,14 @@ def test_variant(variant, all_students=False):
             out.append(df)
         print(f"  {variant} {course}/{activity} done", flush=True)
     result = pd.concat(out, ignore_index=True)
-    path = f"{OUT_DIR}/grade_association_{variant}.csv"
+    path = f"{output_dir(all_students)}/grade_association_{variant}.csv"
     result.to_csv(path, sep=";", index=False)
     print(f"{path}: {len(result)} patterns")
 
 
-def summarize():
+def summarize(out_dir=OUT_DIR):
     frames = [pd.read_csv(f, sep=";") for v in VARIANTS
-              for f in glob.glob(f"{OUT_DIR}/grade_association_{v}.csv")]
+              for f in glob.glob(f"{out_dir}/grade_association_{v}.csv")]
     d = pd.concat(frames, ignore_index=True)
     variants = [v for v in VARIANTS if v in set(d.variant)]
     d["sig"] = d.q < ALPHA
@@ -93,7 +100,7 @@ def summarize():
                               top10_abs_r=g.abs_r.nlargest(10).mean(), negative=int((sig.r < 0).sum())))
 
     summary = d.groupby(["variant", "course", "activity", "scenario"]).apply(stats, include_groups=False).reset_index()
-    summary.to_csv(f"{OUT_DIR}/grade_summary.csv", sep=";", index=False)
+    summary.to_csv(f"{out_dir}/grade_summary.csv", sep=";", index=False)
 
     wide = summary.pivot_table(index=["course", "activity", "scenario"], columns="variant",
                                values=["significant", "share", "median_abs_r", "top10_abs_r"])
@@ -110,30 +117,32 @@ def summarize():
                              median_diff=diff.median(), b_above=int((diff > 0).sum()),
                              b_below=int((diff < 0).sum()), p=p, rank_biserial=rb))
     tests = pd.DataFrame(rows)
-    tests.to_csv(f"{OUT_DIR}/grade_tests.csv", sep=";", index=False)
+    tests.to_csv(f"{out_dir}/grade_tests.csv", sep=";", index=False)
 
     long_variants = [v for v in variants if VARIANTS[v]["long"] is not None]
     by_long = (d[d.variant.isin(long_variants)].groupby(["variant", "long"]).apply(stats, include_groups=False)
                .reset_index())
-    by_long.to_csv(f"{OUT_DIR}/grade_by_long.csv", sep=";", index=False)
+    by_long.to_csv(f"{out_dir}/grade_by_long.csv", sep=";", index=False)
 
     overall = d.groupby("variant").apply(stats, include_groups=False).loc[variants]
     print(overall.round(3).to_string())
     print(by_long.round(3).to_string())
-    print(f"\n{OUT_DIR}: grade_summary.csv, grade_tests.csv, grade_by_long.csv")
+    print(f"\n{out_dir}: grade_summary.csv, grade_tests.csv, grade_by_long.csv")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Grade association of the mined patterns, per variant.")
     parser.add_argument("--variants", nargs="+", choices=list(VARIANTS), default=[])
-    parser.add_argument("--all-students", action="store_true", help="Also use students with grade 0")
+    parser.add_argument("--all-students", action="store_true",
+                        help=f"Also use students with grade 0 (reads and writes {ALL_STUDENTS_DIR}/)")
     parser.add_argument("--summary", action="store_true", help="Compare the per-variant CSVs already written")
     args = parser.parse_args()
-    os.makedirs(OUT_DIR, exist_ok=True)
+    out_dir = output_dir(args.all_students)
+    os.makedirs(out_dir, exist_ok=True)
     for variant in args.variants:
         test_variant(variant, all_students=args.all_students)
     if args.summary:
-        summarize()
+        summarize(out_dir)
 
 
 if __name__ == "__main__":
