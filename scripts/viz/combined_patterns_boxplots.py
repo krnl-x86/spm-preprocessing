@@ -2,8 +2,8 @@
 
 Writes one stacked PNG with panels (a)-(d) for the pairs in PAIRS (paper), plus, for every
 course/activity in outputs/results, separate bar and boxplot PNGs (supplementary material) and
-patterns_boxplots_{course}a{activity}.png (dissertation): the counts and the six metrics one below the
-other, over the same scenarios. The latter is drawn at its printed size, so the fonts keep their size.
+patterns_boxplots_{course}a{activity}.png (dissertation): the counts over the page width and the six
+metrics in two columns. The latter is drawn at its printed size, so the fonts keep their size.
 """
 
 import os
@@ -50,12 +50,12 @@ VARIABLES = [
 PAGE_SIZE = (6.3, 8.2)
 PAGE_FONTS = {"font.size": 8, "axes.titlesize": 9, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8}
 SECONDS_PER_HOUR = 3600
-Y_LABELS = {
-    "sequence_size": "Events",
-    "avg_time_span": "Hours",
-    "i_support": "Occurrences",
-    "s_support": "Sequences",
-    "grade_avg": "Points (max. 2)",
+UNITS = {
+    "sequence_size": "events",
+    "avg_time_span": "hours",
+    "i_support": "occurrences",
+    "s_support": "sequences",
+    "grade_avg": "max. 2",
     "jaccard_distance": "%",
 }
 
@@ -223,43 +223,48 @@ def combined_figure(pairs, out_file, number_to_name):
 
 
 def page_figure(course, activity, number_to_name):
-    """Counts (a) and metrics (b) of one activity, stacked over a shared scenario axis."""
+    """Counts (a) over the page width and metrics (b) in two columns, for one activity."""
     df, sceneries, counts = load_activity(course, activity, number_to_name)
     x = np.arange(len(sceneries))
     with plt.rc_context(PAGE_FONTS):
-        fig, axes = plt.subplots(1 + len(VARIABLES), 1, figsize=PAGE_SIZE, sharex=True, layout="constrained",
-                                 height_ratios=[0.8] + [1] * len(VARIABLES))
-        axes[0].bar(x, counts, color="#4c72b0", width=0.7)
+        fig = plt.figure(figsize=PAGE_SIZE, layout="constrained")
+        fig.get_layout_engine().set(w_pad=0.03, h_pad=0.04, hspace=0.03, wspace=0.03)
+        grid = fig.add_gridspec(4, 2, height_ratios=[0.55, 1, 1, 1])
+        bars = fig.add_subplot(grid[0, :])
+        bars.bar(x, counts, color="#4c72b0", width=0.7)
         for i, count in enumerate(counts):
-            axes[0].annotate(str(count), (i, count), xytext=(0, 1.5), textcoords="offset points",
-                             ha="center", va="bottom", fontsize=7)
-        axes[0].set_ylim(0, max(counts) * 1.3)
-        axes[0].set_title("Number of patterns", fontweight="bold")
-        axes[0].set_ylabel("Patterns")
+            bars.annotate(str(count), (i, count), xytext=(0, 1.5), textcoords="offset points",
+                          ha="center", va="bottom", fontsize=7.5)
+        bars.set_ylim(0, max(counts) * 1.25)
+        bars.set_title("Number of patterns", fontweight="bold")
+        bars.set_xticks(x, [str(s) for s in sceneries])
 
-        for ax, var in zip(axes[1:], VARIABLES):
+        # In half a page the 24 labels only fit at a readable size on two alternating lines.
+        labels = [("\n" if i % 2 else "") + str(s) for i, s in enumerate(sceneries)]
+        axes = [fig.add_subplot(grid[1 + i // 2, i % 2]) for i in range(len(VARIABLES))]
+        for ax, var in zip(axes, VARIABLES):
             scale = SECONDS_PER_HOUR if var == "avg_time_span" else 1
-            box = ax.boxplot([df.loc[df["scenery"] == s, var].dropna().values / scale for s in sceneries],
-                             positions=x, widths=0.6, patch_artist=True,
-                             boxprops=dict(facecolor="lightblue", linewidth=0.7),
-                             medianprops=dict(color="red", linewidth=1.4),
-                             whiskerprops=dict(linewidth=0.7), capprops=dict(linewidth=0.7),
-                             flierprops=dict(marker="o", markersize=2.2, markeredgewidth=0.4, alpha=0.6))
-            assert len(box["boxes"]) == len(sceneries)
-            ax.set_title(prettify(var).replace("Mean Grades", "Mean Grade"), fontweight="bold")
-            ax.set_ylabel(Y_LABELS[var])
+            ax.boxplot([df.loc[df["scenery"] == s, var].dropna().values / scale for s in sceneries],
+                       positions=x, widths=0.65, patch_artist=True,
+                       boxprops=dict(facecolor="lightblue", linewidth=0.6),
+                       medianprops=dict(color="red", linewidth=1.3),
+                       whiskerprops=dict(linewidth=0.6), capprops=dict(linewidth=0.6),
+                       flierprops=dict(marker="o", markersize=2.2, markeredgewidth=0.4, alpha=0.6))
+            title = prettify(var).replace("Mean Grades", "Mean Grade")
+            ax.set_title(f"{title} ({UNITS[var]})", fontweight="bold")
+            ax.set_xticks(x, labels)
 
-        grade_ax = axes[1 + VARIABLES.index("grade_avg")]
-        for ax in axes:
-            ax.yaxis.set_major_locator(ticker.MaxNLocator(nbins=5, steps=[1, 2, 2.5, 5, 10], integer=ax is not grade_ax))
+        for ax in [bars, *axes]:
+            integer = ax is not axes[VARIABLES.index("grade_avg")]
+            nbins = 4 if ax is bars else 7
+            ax.yaxis.set_major_locator(ticker.MaxNLocator(nbins=nbins, steps=[1, 2, 2.5, 5, 10], integer=integer))
             ax.grid(axis="y", alpha=0.3, linewidth=0.6)
-            ax.tick_params(axis="x", labelbottom=True, length=2, pad=1.5)
-            ax.set_xticks(x, [str(s) for s in sceneries])
-            ax.set_xlim(-0.6, len(sceneries) - 0.4)
-        fig.align_ylabels(axes)
-        axes[-1].set_xlabel("Scenario")
-        for ax, tag in ((axes[0], "(a)"), (axes[1], "(b)")):
-            ax.set_title(tag, loc="left", fontweight="bold")
+            ax.tick_params(length=2, pad=1.5)
+            ax.set_xlim(-0.7, len(sceneries) - 0.3)
+        for ax in [bars, *axes[-2:]]:
+            ax.set_xlabel("Scenario")
+        bars.set_title("(a)", loc="left", fontweight="bold")
+        axes[0].set_title("(b)", loc="left", fontweight="bold")
 
         out_file = f"outputs/figures/boxplots/{course}/{activity}/patterns_boxplots_{course}a{activity}.png"
         os.makedirs(os.path.dirname(out_file), exist_ok=True)
