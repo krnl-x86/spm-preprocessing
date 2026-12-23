@@ -21,7 +21,7 @@ def test_parser_duration_defaults():
     assert args.variant == "F0"
     assert args.filter_percentile is None
     assert args.long_percentile is None
-    assert (args.outlier_k, args.outlier_scale, args.min_user_occurrences) == (1.5, "log", 5)
+    assert (args.outlier_k, args.outlier_scale) == (1.5, "log")
 
 
 def test_parser_variant_choices():

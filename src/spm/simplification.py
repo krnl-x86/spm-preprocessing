@@ -4,7 +4,7 @@ from collections import Counter
 
 import pandas as pd
 
-from .duration import END_RECORDED, action_classes, estimate_durations
+from .duration import END_RECORDED, action_classes, adjust_durations, estimate_durations
 
 # Never removed by the F1 filter: the end-recorded actions, whose duration is the time the action took,
 # and quiz attempts, whose short starts lead straight to a submission.
@@ -283,12 +283,14 @@ def split_by_grade(prepared_data, threshold=0.5):
 
 def simplify(logs_df, mapping_df, scenario, *, assignment_id, initial_date, final_date,
              grades_df=None, split_grade=False, filter_percentile=None, filter_stats=None,
-             filter_exempt=FILTER_EXEMPT, long_percentile=None):
+             filter_exempt=FILTER_EXEMPT, long_percentile=None, duration_options=None):
     """Build the per-user sequences of one activity for one scenario.
 
     Returns a list of users, or ``(high, low)`` lists when ``split_grade`` is set. Each event carries
-    ``duration`` in seconds, estimated on the whole course log by :func:`spm.duration.estimate_durations`;
-    a ``logs_df`` that already has ``duration_adj_s`` is used as is.
+    ``duration`` in seconds: the raw gaps come from :func:`spm.duration.estimate_durations` on the whole
+    course log (run here when ``logs_df`` has no ``duration_s``), and outliers and session ends are
+    replaced by :func:`spm.duration.adjust_durations` with thresholds and medians per action over this
+    activity's events. ``duration_options`` (``outlier_k``, ``outlier_scale``) go to that function.
 
     With ``filter_percentile`` (F1), events shorter than that percentile of their action's durations in
     this activity are removed after temporal folding and before the other rules. Actions in
@@ -301,7 +303,7 @@ def simplify(logs_df, mapping_df, scenario, *, assignment_id, initial_date, fina
     get the :data:`LONG_SUFFIX`, after the filter and before CRPE, CHCE and Spell, which treat them as
     different events. ``filter_stats`` then also gets the threshold and the count of long events per action.
     """
-    if "duration_adj_s" not in logs_df.columns:
+    if "duration_s" not in logs_df.columns:
         logs_df = estimate_durations(logs_df, mapping_df)
     params = {
         "data": logs_df.sort_values("t"),
@@ -317,6 +319,7 @@ def simplify(logs_df, mapping_df, scenario, *, assignment_id, initial_date, fina
     }
 
     first_access, activity_logs, grades = partitioning(params, grades_df)
+    activity_logs = adjust_durations(activity_logs, mapping_df, **(duration_options or {}))
     if filter_percentile is not None:
         actions = action_classes(activity_logs, mapping_df)
         minimums = activity_logs["duration_adj_s"].groupby(actions).quantile(filter_percentile / 100)

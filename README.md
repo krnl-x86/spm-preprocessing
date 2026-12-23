@@ -158,8 +158,8 @@ Scenario `0-zero` applies no technique and is the baseline. The full list is in
 
 Each event gets a duration in seconds (`src/spm/duration.py`): the gap to the student's
 next event, or to the previous one for submissions and posts. Gaps above 1 hour end
-the session, and outliers (above Q3 + 1.5·IQR of log(1 + duration), per action) get the
-median of their action instead.
+the session, and outliers (above Q3 + 1.5·IQR of log(1 + duration), per action in the
+activity) get the median of their action instead.
 
 The pipeline runs in one of two variants:
 
@@ -179,8 +179,8 @@ The F1 filter runs after temporal folding and before the other techniques, and n
 removes quiz attempts, submissions, forum posts or chat messages. Time spans are computed from the
 unfiltered sessions. In F2 the `:long` suffix is added after the filter and before the other
 techniques, which treat `forum_vis:long` and `forum_vis` as different events (so Spell does not join
-them and CHCE does not remove a long view). `--filter-percentile`, `--long-percentile`, `--outlier-k`,
-`--outlier-scale` and `--min-user-occurrences` change the defaults; each run saves its settings in
+them and CHCE does not remove a long view). `--filter-percentile`, `--long-percentile`, `--outlier-k`
+and `--outlier-scale` change the defaults; each run saves its settings in
 `sceneries/{course}/{activity}/run_params.json`, and F1 and F2 also write `filter_stats.csv`
 there with the minimum and removed events per action (and, in F2, the `:long` threshold and count).
 

@@ -77,7 +77,7 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
                        scenarios=None, filter_percentile=None, long_percentile=None, duration_options=None):
     """Write one JSON of simplified sequences per scenario to ``out_dir/{course}/{activity}``.
 
-    ``scenarios`` defaults to all 24 definitions; ``duration_options`` go to ``estimate_durations``.
+    ``scenarios`` defaults to all 24 definitions; ``duration_options`` go to ``adjust_durations``.
     With ``filter_percentile`` the F1 filter is applied and ``filter_stats.csv`` is written there too;
     ``long_percentile`` adds the F2 :long suffix and its threshold and counts to that file.
     The settings used are saved in ``run_params.json``.
@@ -94,7 +94,7 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
 
     logs_df = pd.read_csv(logs, index_col="id").sort_values("t")
     mapping_df = pd.read_csv(mapping)
-    logs_df = estimate_durations(logs_df, mapping_df, **duration_options)
+    logs_df = estimate_durations(logs_df, mapping_df)
     quiz_df = pd.read_csv(quiz)
     grades_df = pd.read_csv(grades) if grades else None
 
@@ -122,6 +122,7 @@ def run_simplification(course, activity, assignment_id=None, *, logs=None, grade
             assignment_id=assignment_id, initial_date=initial_date, final_date=final_date,
             grades_df=grades_df, split_grade=split_grade,
             filter_percentile=filter_percentile, filter_stats=stats, long_percentile=long_percentile,
+            duration_options=duration_options,
         )
 
         if split_grade:

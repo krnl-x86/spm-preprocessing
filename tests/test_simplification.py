@@ -173,8 +173,8 @@ def test_simplify_without_filter_has_no_time_bounds(mapping_df):
     assert "time_bounds" not in user
 
 
-def test_simplify_keeps_precomputed_durations(mapping_df):
-    logs = _course_log().assign(duration_adj_s=42)
+def test_simplify_uses_precomputed_raw_durations(mapping_df):
+    logs = _course_log().assign(duration_s=42.0, duration_flag="forward")
     [user] = _simplify(logs, mapping_df)
     assert {e["duration"] for e in user["events"][0]} == {42.0}
 

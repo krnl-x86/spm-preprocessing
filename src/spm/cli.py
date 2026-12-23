@@ -26,13 +26,10 @@ def _add_duration(parser):
     parser.add_argument("--outlier-k", type=float, default=1.5, help="Outlier fence Q3 + k*IQR (default: 1.5)")
     parser.add_argument("--outlier-scale", choices=["log", "linear"], default="log",
                         help="Scale of the outlier fence (default: log)")
-    parser.add_argument("--min-user-occurrences", type=int, default=5,
-                        help="Occurrences of an action for a student-level threshold (default: 5)")
 
 
 def _duration_options(args):
-    return {"outlier_k": args.outlier_k, "outlier_scale": args.outlier_scale,
-            "min_user_occurrences": args.min_user_occurrences}
+    return {"outlier_k": args.outlier_k, "outlier_scale": args.outlier_scale}
 
 
 def _filter_percentile(args):
