@@ -30,13 +30,6 @@ def format_tf_data(s) -> list:
     return data
 
 
-def gsp_mining(sequences_list: list, minsup: float = 0.08) -> list:
-    """Alternative miner; needs the optional ``gsppy`` package."""
-    from gsppy.gsp import GSP
-
-    return GSP(sequences_list).search(minsup)
-
-
 def prefix_mining(sequences_list: list, minsup: float = 0.08) -> list:
     """Return a list indexed by pattern length - 1 of ``{"['a', 'b']": support}`` dicts."""
     ps = PrefixSpan(sequences_list)

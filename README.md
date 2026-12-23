@@ -26,7 +26,6 @@ Optional extras:
 | `viz`      | matplotlib, seaborn                       | plotting scripts in `scripts/viz/`  |
 | `stats`    | scipy, statsmodels, scikit-posthocs       | `scripts/stats/`                    |
 | `notebook` | notebook, nbconvert, ipykernel, matplotlib | local notebooks                     |
-| `gsp`      | gsppy                                     | the GSP miner (not used by default) |
 
 Example: `pip install -e ".[dev,viz]"`.
 

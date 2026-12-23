@@ -1,7 +1,6 @@
 """Legacy all-in-one mining and metrics script, superseded by `spm mine` and `spm metrics`."""
 import os.path
 import json
-from gsppy.gsp import GSP
 from prefixspan import PrefixSpan
 import pandas as pd
 import csv
@@ -38,10 +37,6 @@ def generate_data(data):
     df = pd.DataFrame(rows)
     df.to_csv("test.csv", sep=";", index=False)
     return df
-
-
-def gsp_mining(sequences_list: list, minsup: float = 0.08) -> list:
-    return GSP(sequences_list).search(minsup)
 
 
 def prefix_mining(sequences_list: list, minsup: float = 0.08, subsequence=None) -> list:
