@@ -1,11 +1,12 @@
 # Supplementary material
 
-Results of the 24 preprocessing scenarios (Table IV of the paper) for the seven assignments of the two
+Results of the 24 preprocessing scenarios (Table 4 of the paper) for the seven assignments of the two
 courses: "Roles and Salaries" (course `2060`, assignments 1-4) and "Databases" (course `2065`,
 assignments 1-3). Patterns were mined with PrefixSpan (minimum support 8%, minimum length 2). The
 student logs are not included; every file below holds aggregated values only.
 
-All CSV files use `;` as separator. `scenery` is the scenario number (0-23).
+All CSV files use `;` as separator. `scenery` is the scenario number (0-23). The metrics are defined in
+Section 4.4 of the paper.
 
 ## `results/`
 
@@ -26,8 +27,9 @@ All CSV files use `;` as separator. `scenery` is the scenario number (0-23).
 ## `stats/`
 
 - `omnibus.csv`: per metric (`variable`), scenario count (`k_sceneries`), Levene, ANOVA, Welch and
-  Kruskal-Wallis tests and effect sizes. The paper reports `eta2_H`. Scenarios with a single pattern
-  are excluded (`k_sceneries` = 23).
+  Kruskal-Wallis tests and effect sizes. The paper reports `eta2_H` (Table 5). Scenario 12 is
+  excluded where it produced a single pattern (`k_sceneries` = 23), that is, in every assignment except
+  Assignments 2 and 3 of "Roles and Salaries".
 - `posthoc/{course}_assignment{n}.csv`: pairwise comparisons between scenarios. The paper uses the
   `dunn_holm` rows (Dunn's test, Holm correction); `tamhane_t2` rows are given for reference.
 
