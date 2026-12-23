@@ -31,7 +31,19 @@ def test_is_subsequence():
 
 def test_count_subsequence_occurrences():
     assert count_subsequence_occurrences(["a", "b"], ["a", "b", "c"]) == 1
-    assert count_subsequence_occurrences(["a", "b"], ["a", "b", "a", "b"]) == 3
+    assert count_subsequence_occurrences(["a", "b"], ["a", "b", "a", "b"]) == 2
+    # events before the pattern do not count
+    assert count_subsequence_occurrences(["a", "b"], ["x", "x", "x", "a", "b"]) == 1
+    assert count_subsequence_occurrences(["a", "a"], ["a", "a", "a"]) == 2
+    assert count_subsequence_occurrences(["a", "b"], ["b", "a"]) == 0
+    assert count_subsequence_occurrences(["a"], ["a", "x", "a"]) == 2
+
+
+def test_count_subsequence_occurrences_follows_lo_et_al_example():
+    # Lo, Khoo and Liu (2008): in DB_EX, <a,b> has 4 occurrences and <a,b,c> has 2.
+    db = [list("abeabc"), list("acbeaebc")]
+    assert [count_subsequence_occurrences(["a", "b"], s) for s in db] == [2, 2]
+    assert sum(count_subsequence_occurrences(["a", "b", "c"], s) for s in db) == 2
 
 
 def test_get_supports_uses_cache():
@@ -71,10 +83,30 @@ def test_metrics_end_to_end(sequences):
 
 
 def test_time_span_uses_unfiltered_bounds_when_present(sequences):
-    assert get_time_span(["1"], generate_data(sequences)) == [2, 2, 1, 3]
+    data = generate_data(sequences)
+    assert get_time_span(data[data.key == "1"]) == [2, 2, 1, 3]
 
-    filtered = [dict(sequences[0], time_bounds=[[0, 10]])]
-    assert get_time_span(["1"], generate_data(filtered)) == [10, 10, 0, 10]
+    filtered = generate_data([dict(sequences[0], time_bounds=[[0, 10]])])
+    assert get_time_span(filtered) == [10, 10, 0, 10]
+
+
+def test_metrics_with_temporal_folding_use_only_the_matching_sessions():
+    def session(*pairs):
+        return [{"event": e, "time": t} for e, t in pairs]
+
+    users = [
+        {"key": "1", "temporal_folding": True, "grade": 2.0, "max_grade": 2,
+         "events": [session(("a", 0), ("b", 100)), session(("c", 10_000), ("d", 19_000))]},
+        {"key": "2", "temporal_folding": True, "grade": 0.0, "max_grade": 2,
+         "events": [session(("a", 0), ("b", 300))]},
+    ]
+    mining = {"1_sequences": {"sequences": []},
+              "2_sequences": {"sequences": [{"sequence": ["a", "b"], "total": 2}]}}
+    final, _ = metrics(mining, users, scenery="19")
+    pattern = final["2_sequences"]["sequences"][0]
+    assert pattern["s_support"] == 2
+    assert pattern["grade_avg"] == 1.0          # sessions with a>b only, not the c>d session of user 1
+    assert pattern["avg_time_span"] == 200.0    # (100 + 300) / 2
 
 
 def test_metrics_empty_returns_none():

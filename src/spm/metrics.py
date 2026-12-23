@@ -56,28 +56,30 @@ def is_subsequence(subseq, sequence):
 
 
 def count_subsequence_occurrences(pattern, sequence):
-    """Count the start positions in ``sequence`` from which ``pattern`` can be matched."""
+    """Number of occurrences of ``pattern`` in ``sequence``, as defined by Lo, Khoo and Liu (2008).
+
+    An occurrence is a position j such that ``sequence[j]`` is the last event of the pattern and the
+    prefix ``sequence[:j + 1]`` contains the whole pattern as a subsequence. For example, ``a, b`` occurs
+    at positions 2 and 5 (counting from 1) of ``a, b, e, a, b, c``. Once the leftmost match of all but
+    the last event ends at position k, every later position holding the last event is an occurrence.
+    """
     if not pattern or not sequence:
         return 0
 
+    *head, last = pattern
+    matched = 0
     count = 0
-    seq_len = len(sequence)
-    pattern_len = len(pattern)
-
-    for start in range(seq_len - pattern_len + 1):
-        pattern_idx = 0
-        for i in range(start, seq_len):
-            if sequence[i] == pattern[pattern_idx]:
-                pattern_idx += 1
-                if pattern_idx == pattern_len:
-                    count += 1
-                    break
-
+    for event in sequence:
+        if matched < len(head):
+            if event == head[matched]:
+                matched += 1
+        elif event == last:
+            count += 1
     return count
 
 
 def get_supports(formatted, minsup, sequence_list, cache=None):
-    """I-support: occurrences of the pattern summed over all sequences."""
+    """I-support: occurrences of the pattern summed over all sequences (Lo, Khoo and Liu, 2008)."""
     seq_key = tuple(sequence_list)
 
     if cache is not None and seq_key in cache:
@@ -90,21 +92,26 @@ def get_supports(formatted, minsup, sequence_list, cache=None):
     return total_matches
 
 
+def matching_rows(target, data):
+    """Boolean mask of the rows (sequences, or sessions with temporal folding) that contain ``target``."""
+    return data["events"].apply(lambda x: is_subsequence(target, x))
+
+
 def get_sequence_ids(target, data):
-    """Keys of the sequences that contain ``target``."""
-    mask = data["events"].apply(lambda x: is_subsequence(target, x))
-    return data.loc[mask, "key"].tolist()
+    """Keys of the sequences that contain ``target`` (a key repeats once per matching session)."""
+    return data.loc[matching_rows(target, data), "key"].tolist()
 
 
-def get_sequence_grade(ids, data):
-    """Mean, standard deviation, median and mode of the grades of ``ids``."""
-    if not ids:
+def get_sequence_grade(rows):
+    """Mean, standard deviation, median and mode of the grades of the matching ``rows``.
+
+    ``rows`` holds only the sequences that contain the pattern; with temporal folding these are the
+    matching sessions, so a student counts once per session that contains the pattern.
+    """
+    if rows.empty:
         return 0, 0, 0, 0
 
-    grades = data.loc[data["key"].isin(ids), "grade"]
-
-    if grades.empty:
-        return 0, 0, 0, 0
+    grades = rows["grade"]
 
     mode_val = grades.mode()
     return (
@@ -115,16 +122,12 @@ def get_sequence_grade(ids, data):
     )
 
 
-def get_time_span(ids, data):
-    """Total span, mean span, first start and last end of the sequences of ``ids``.
+def get_time_span(rows):
+    """Total span, mean span, first start and last end of the matching ``rows``.
 
+    ``rows`` holds only the sequences (or sessions, with temporal folding) that contain the pattern.
     Uses the ``t_start``/``t_end`` columns (session bounds before the F1 filter) when present.
     """
-    if not ids:
-        return [0, 0, 0, 0]
-
-    rows = data.loc[data["key"].isin(ids)]
-
     if rows.empty:
         return [0, 0, 0, 0]
 
@@ -229,9 +232,10 @@ def calculate_support_statistics(scenery, data):
 def compute_pattern_metrics(seq, formatted, all_sequences, original_seq, max_grade, minsup, cache=None):
     sequence_list = seq["sequence"]
     i_support = get_supports(formatted, minsup, sequence_list, cache)
-    ids = get_sequence_ids(sequence_list, all_sequences)
-    avg, dev, median, mode = get_sequence_grade(ids, all_sequences)
-    total_time, avg_time, initial_time, final_time = get_time_span(ids, original_seq)
+    mask = matching_rows(sequence_list, all_sequences)
+    ids = all_sequences.loc[mask, "key"].tolist()
+    avg, dev, median, mode = get_sequence_grade(all_sequences.loc[mask])
+    total_time, avg_time, initial_time, final_time = get_time_span(original_seq.loc[mask])
 
     return {
         "sequence_size": len(sequence_list),
