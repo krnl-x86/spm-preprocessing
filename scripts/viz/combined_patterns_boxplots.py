@@ -1,7 +1,9 @@
-"""Paper figure: pattern counts per scenario and metric boxplots, for each pair in PAIRS.
+"""Pattern counts per scenario and metric boxplots of stage F0.
 
-Writes one stacked PNG with panels (a)-(d), plus, for every course/activity in outputs/results,
-separate bar and boxplot PNGs and one combined PNG (appendix and supplementary material).
+Writes one stacked PNG with panels (a)-(d) for the pairs in PAIRS (paper), plus, for every
+course/activity in outputs/results, separate bar and boxplot PNGs (supplementary material) and
+patterns_boxplots_{course}a{activity}.png (dissertation): the counts and the six metrics one below the
+other, over the same scenarios. The latter is drawn at its printed size, so the fonts keep their size.
 """
 
 import os
@@ -42,6 +44,20 @@ VARIABLES = [
     "grade_avg",
     "jaccard_distance",
 ]
+
+
+# Dissertation figure, in inches: \textwidth (16 cm) by at most 0.85\textheight (21 cm).
+PAGE_SIZE = (6.3, 8.2)
+PAGE_FONTS = {"font.size": 8, "axes.titlesize": 9, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8}
+SECONDS_PER_HOUR = 3600
+Y_LABELS = {
+    "sequence_size": "Events",
+    "avg_time_span": "Hours",
+    "i_support": "Occurrences",
+    "s_support": "Sequences",
+    "grade_avg": "Points (max. 2)",
+    "jaccard_distance": "%",
+}
 
 
 def count_patterns(filepath):
@@ -206,6 +222,52 @@ def combined_figure(pairs, out_file, number_to_name):
     print(f"Combined figure saved to: {out_file}")
 
 
+def page_figure(course, activity, number_to_name):
+    """Counts (a) and metrics (b) of one activity, stacked over a shared scenario axis."""
+    df, sceneries, counts = load_activity(course, activity, number_to_name)
+    x = np.arange(len(sceneries))
+    with plt.rc_context(PAGE_FONTS):
+        fig, axes = plt.subplots(1 + len(VARIABLES), 1, figsize=PAGE_SIZE, sharex=True, layout="constrained",
+                                 height_ratios=[0.8] + [1] * len(VARIABLES))
+        axes[0].bar(x, counts, color="#4c72b0", width=0.7)
+        for i, count in enumerate(counts):
+            axes[0].annotate(str(count), (i, count), xytext=(0, 1.5), textcoords="offset points",
+                             ha="center", va="bottom", fontsize=7)
+        axes[0].set_ylim(0, max(counts) * 1.3)
+        axes[0].set_title("Number of patterns", fontweight="bold")
+        axes[0].set_ylabel("Patterns")
+
+        for ax, var in zip(axes[1:], VARIABLES):
+            scale = SECONDS_PER_HOUR if var == "avg_time_span" else 1
+            box = ax.boxplot([df.loc[df["scenery"] == s, var].dropna().values / scale for s in sceneries],
+                             positions=x, widths=0.6, patch_artist=True,
+                             boxprops=dict(facecolor="lightblue", linewidth=0.7),
+                             medianprops=dict(color="red", linewidth=1.4),
+                             whiskerprops=dict(linewidth=0.7), capprops=dict(linewidth=0.7),
+                             flierprops=dict(marker="o", markersize=2.2, markeredgewidth=0.4, alpha=0.6))
+            assert len(box["boxes"]) == len(sceneries)
+            ax.set_title(prettify(var).replace("Mean Grades", "Mean Grade"), fontweight="bold")
+            ax.set_ylabel(Y_LABELS[var])
+
+        grade_ax = axes[1 + VARIABLES.index("grade_avg")]
+        for ax in axes:
+            ax.yaxis.set_major_locator(ticker.MaxNLocator(nbins=5, steps=[1, 2, 2.5, 5, 10], integer=ax is not grade_ax))
+            ax.grid(axis="y", alpha=0.3, linewidth=0.6)
+            ax.tick_params(axis="x", labelbottom=True, length=2, pad=1.5)
+            ax.set_xticks(x, [str(s) for s in sceneries])
+            ax.set_xlim(-0.6, len(sceneries) - 0.4)
+        fig.align_ylabels(axes)
+        axes[-1].set_xlabel("Scenario")
+        for ax, tag in ((axes[0], "(a)"), (axes[1], "(b)")):
+            ax.set_title(tag, loc="left", fontweight="bold")
+
+        out_file = f"outputs/figures/boxplots/{course}/{activity}/patterns_boxplots_{course}a{activity}.png"
+        os.makedirs(os.path.dirname(out_file), exist_ok=True)
+        fig.savefig(out_file, dpi=300)
+        plt.close(fig)
+    print(f"Saved: {out_file}")
+
+
 def main():
     plt.rcParams["font.size"] = 10
 
@@ -216,10 +278,7 @@ def main():
 
     for course, activity in find_activities():
         save_individual(course, activity, number_to_name)
-        # One combined figure per assignment (appendix of the paper).
-        combined_figure([(course, activity)],
-                        f"outputs/figures/boxplots/{course}/{activity}/patterns_boxplots_{course}a{activity}.png",
-                        number_to_name)
+        page_figure(course, activity, number_to_name)
 
 
 if __name__ == "__main__":
