@@ -31,12 +31,6 @@ All CSV files use `;` as separator. `scenery` is the scenario number (0-23).
 - `posthoc/{course}_assignment{n}.csv`: pairwise comparisons between scenarios. The paper uses the
   `dunn_holm` rows (Dunn's test, Holm correction); `tamhane_t2` rows are given for reference.
 
-## `figures/`
-
-- `paper/`: Figures 2, 3 and 4 of the paper.
-- `activities/`: number of patterns and metric distributions per scenario for each assignment (the
-  layout of Figure 3).
-
 ## Reproducing
 
 With access to the logs, `spm pipeline --course {course} --activity {n}` regenerates the patterns of an

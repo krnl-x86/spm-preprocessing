@@ -13,8 +13,8 @@ Two courses were studied in the accompanying paper (**2060** and **2065**), but 
 code is generic — it works for any course/activity as long as the input CSVs
 follow the format described in [Database](#database).
 
-The paper's supplementary material (mined patterns, metrics, hypothesis tests and
-figures for the seven assignments) is in [`supplementary/`](supplementary/README.md).
+The paper's supplementary material (mined patterns, metrics and hypothesis tests
+for the seven assignments) is in [`supplementary/`](supplementary/README.md).
 
 The project is an installable **library** (`spm`), usable in two ways:
 
