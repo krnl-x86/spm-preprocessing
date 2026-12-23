@@ -51,39 +51,31 @@ def temporal_folding(events, session_gap=3600):
     return sessions
 
 
+def _without_long(name):
+    return name[: -len(LONG_SUFFIX)] if name.endswith(LONG_SUFFIX) else name
+
+
 def coalescing_hidden(events, multilevel=False):
+    """CHCE: drop the platform-imposed step before an attempt or a submission, in place.
+
+    ``assignment_vis`` followed by ``assignment_try`` or ``assignment_sub``, and ``assignment_try`` followed
+    by ``assignment_sub``, keep only the second event. With ``multilevel`` both events must have the same
+    suffix (``_START`` or ``_END``). A long first event (``:long``) is not an implied step and is kept,
+    while a long second event still absorbs the plain step before it (``assignment_vis`` followed by
+    ``assignment_try:long`` becomes ``assignment_try:long``).
+    """
+    suffixes = ("_START", "_END") if multilevel else ("",)
     remove_indexes = []
-    suffix = "_START" if multilevel else ""
-    end_suffix = "_END" if multilevel else ""
-
     for i in range(len(events) - 1):
-        try:
-            if events[i]["event"] == f"assignment_vis{suffix}" and events[i + 1]["event"] in [
-                f"assignment_try{suffix}",
-                f"assignment_sub{suffix}",
-            ]:
+        current, following = events[i]["event"], _without_long(events[i + 1]["event"])
+        for suffix in suffixes:
+            if (current == f"assignment_vis{suffix}"
+                    and following in (f"assignment_try{suffix}", f"assignment_sub{suffix}")) or (
+                    current == f"assignment_try{suffix}" and following == f"assignment_sub{suffix}"):
                 remove_indexes.append(i)
-            elif (
-                events[i]["event"] == f"assignment_try{suffix}" and events[i + 1]["event"] == f"assignment_sub{suffix}"
-            ):
-                remove_indexes.append(i)
-            elif (
-                multilevel
-                and events[i]["event"] == f"assignment_vis{end_suffix}"
-                and events[i + 1]["event"] in [f"assignment_try{end_suffix}", f"assignment_sub{end_suffix}"]
-            ):
-                remove_indexes.append(i)
-            elif (
-                multilevel
-                and events[i]["event"] == f"assignment_try{end_suffix}"
-                and events[i + 1]["event"] == f"assignment_sub{end_suffix}"
-            ):
-                remove_indexes.append(i)
-        except IndexError:
-            pass
+                break
 
-    remove_indexes = sorted(remove_indexes, reverse=True)
-    for index in remove_indexes:
+    for index in reversed(remove_indexes):
         del events[index]
 
 

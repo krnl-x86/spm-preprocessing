@@ -128,6 +128,23 @@ def test_long_events_are_different_events_for_the_rules():
     assert [e["event"] for e in events] == ["x", "x:long_SOME", "x", "y"]
 
 
+def test_coalescing_hidden_collapses_a_plain_step_before_a_long_event():
+    events = _ev("assignment_vis", "assignment_try:long", "assignment_sub")
+    coalescing_hidden(events, multilevel=False)
+    # the plain view is implied by the attempt; the long attempt is kept before the submission
+    assert [e["event"] for e in events] == ["assignment_try:long", "assignment_sub"]
+
+    events = _ev("assignment_try", "assignment_sub:long")
+    coalescing_hidden(events, multilevel=False)
+    assert [e["event"] for e in events] == ["assignment_sub:long"]
+
+    events = _ev("assignment_vis_START", "assignment_sub_START:long", "assignment_vis_START", "assignment_try_END")
+    coalescing_hidden(events, multilevel=True)
+    # with MSP only pairs with the same suffix are collapsed
+    assert [e["event"] for e in events] == ["assignment_sub_START:long", "assignment_vis_START",
+                                            "assignment_try_END"]
+
+
 def test_coalescing_repeating_keeps_the_last_long_submission():
     events = _ev("assignment_sub:long", "assignment_sub:long")
     coalescing_repeating(events)
